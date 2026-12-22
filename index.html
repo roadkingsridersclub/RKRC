@@ -21,15 +21,40 @@ nav[hidden]{display:none}nav button{background:none;border:0;color:var(--mute);m
 <script>
 let D={m:[],t:[],cur:null},me=null,tab='trips',msg='',mode='e';
 try{D=JSON.parse(localStorage.rkrc)||D}catch(e){}
-let F=null,last='',loading=true,shared=null;
-const CODE=new URLSearchParams(location.search).get('c');
+let F=null,last='',loading=true,part=null,sent=[],pm='e';
+const QS=new URLSearchParams(location.search).get('c');
+let CODE=(QS||'').toUpperCase();try{CODE=CODE||localStorage.rkrcCode||''}catch(e){}
 const local=()=>{try{localStorage.rkrcCur=D.cur||''}catch(e){}};
 const fail=()=>alertBox('Non enregistré : vérifiez la connexion et les règles Firebase');
-function push(){if(!F||!F.user)return;const j=JSON.stringify({m:D.m,t:D.t});if(j==last)return;last=j;F.set('club/data',{json:j}).catch(()=>{last='';fail()});
- D.t.filter(t=>t.sh).forEach(t=>{const p={};t.p.forEach(i=>p[i]={n:raw(i),x:mine(t,i).replace(/\*/g,'')});F.set('share/'+t.sh,{n:t.n,p,exp:new Date((t.pd||Date.now())+30*864e5)}).catch(fail)})}
-const save=()=>{local();push()};
-window.boot=async api=>{F=api;if(CODE){try{shared=await F.get('share/'+CODE)}catch(e){}loading=false;return draw()}
- F.auth(async u=>{F.user=u;me=null;if(u){try{const x=await F.get('club/data');if(x){const d=JSON.parse(x.json);D.m=d.m;D.t=d.t;last=x.json}else{D.m=[{id:uid(),n:u.displayName||'Président',ph:'',r:'boss'}];D.t=[]}me=D.m.find(m=>m.r=='boss');D.cur=localStorage.rkrcCur||null;tab='mem';save()}catch(e){F.user=null;msg='Ce compte Google n’est pas autorisé'}}loading=false;draw()})};
+const newCode=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(v=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[v%31]).join('');
+const drop_=c=>F.del('access/'+c).catch(fail);
+function push(){if(!F||!F.user)return Promise.reject();
+ D.t.forEach(t=>{t.pd=t.pd||Date.now();t.ac=t.ac||{};t.p.forEach(i=>t.ac[i]=t.ac[i]||newCode());Object.keys(t.ac).forEach(i=>{if(!t.p.includes(i)){drop_(t.ac[i]);delete t.ac[i]}})});
+ const j=JSON.stringify({m:D.m,t:D.t});if(j==last)return Promise.resolve();last=j;const done=F.set('club/data',{json:j});done.catch(()=>{last='';fail()});
+ D.t.forEach(t=>t.p.forEach(i=>{const cash=cs(t).includes(i);F.set('access/'+t.ac[i],{n:t.n,me:raw(i),id:i,x:mine(t,i).replace(/\*/g,''),cash,p:cash?t.p.map(k=>({i:k,n:raw(k)})):[],exp:new Date(t.pd+30*864e5)}).catch(fail)}));
+ return done}
+const save=()=>{local();push().catch(()=>{})};
+function receive(list){if(!me||!list.length)return;const used=[];list.forEach(o=>{used.push(o.id);let t,w;D.t.forEach(y=>Object.keys(y.ac||{}).forEach(i=>{if(y.ac[i]==o.code){t=y;w=i}}));
+  if(!t||!cs(t).includes(w)||!Number.isInteger(o.a)||o.a<=0||t.x.some(x=>x.id==o.id))return;const has=i=>t.p.includes(i),d=Number(o.d)||Date.now();
+  if(o.k=='e'&&Array.isArray(o.f)&&o.f.length&&o.f.every(has))t.x.push({id:o.id,k:'e',l:String(o.l).slice(0,60),a:o.a,by:w,f:[...new Set(o.f)],d});
+  else if(o.k=='d'&&has(o.from)&&o.from!=w)t.x.push({id:o.id,k:'d',a:o.a,from:o.from,to:w,d})});
+ local();push().then(()=>used.forEach(i=>F.del('inbox/'+i).catch(()=>{}))).catch(()=>{});if(!['INPUT','SELECT'].includes((document.activeElement||{}).tagName))draw()}
+let stop=null;
+window.boot=api=>{F=api;
+ if(CODE){F.watch('access/'+CODE,v=>{part=v;loading=false;if(v)try{localStorage.rkrcCode=CODE}catch(e){}if(!document.querySelector('#pl:not(:placeholder-shown),#pa:not(:placeholder-shown),.pc:checked'))draw()},()=>{part=null;loading=false;draw()});return}
+ F.auth(async u=>{F.user=u;me=null;if(stop){stop();stop=null}if(u){try{const x=await F.get('club/data');if(x){const d=JSON.parse(x.json);D.m=d.m;D.t=d.t;last=''}else{D.m=[{id:uid(),n:u.displayName||'Président',ph:'',r:'boss'}];D.t=[]}me=D.m.find(m=>m.r=='boss');D.cur=localStorage.rkrcCur||null;tab='mem';save();stop=F.inbox(receive)}catch(e){F.user=null;msg='Ce compte Google n’est pas autorisé'}}loading=false;draw()})};
+function enterCode(){const c=V('cd').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!=8)return alertBox('Le code contient 8 caractères');try{localStorage.rkrcCode=c}catch(e){}location.href=location.pathname+'?c='+c}
+function leave(){try{delete localStorage.rkrcCode}catch(e){}location.href=location.pathname}
+async function send(){const a=cents(V('pa')),o={code:CODE,k:pm,a,d:Date.now()};
+ if(!(a>0))return alertBox('Saisissez le montant');
+ if(pm=='e'){o.l=V('pl').slice(0,60);o.f=picked('pc');o.by=part.id;if(!o.l||!o.f.length)return alertBox('Saisissez le libellé et cochez les bénéficiaires');await post([o])}
+ else{const l=picked('pc');if(!l.length)return alertBox('Cochez ceux qui ont versé');await post(l.map(from=>({...o,from})))}}
+async function post(list){const b=$('ps');b.disabled=true;try{for(const o of list){await F.add('inbox',o);sent.push((o.k=='e'?o.l:'Avance de '+(part.p.find(x=>x.i==o.from)||{}).n)+' : '+f(o.a))}draw();alertBox('Envoyé au président ✅')}catch(e){b.disabled=false;alertBox('Non envoyé : code expiré ou pas de connexion')}}
+function guest(){const bye='<button class="line" onclick="leave()">Quitter / changer de code</button>';
+ if(!part)return '<div class="box">Code invalide ou expiré : demandez un nouveau code au président.</div>'+bye;
+ let h=`<h2>${E(part.n)}</h2><div class="box" style="white-space:pre-line">${E(part.x)}</div>`;
+ if(part.cash){h+=`<h2>Saisir les comptes</h2><div style="display:flex;gap:8px">${[['e','Dépense'],['d','Avance reçue']].map(([k,l])=>`<button class="${pm==k?'':'line'}" onclick="pm='${k}';draw()">${l}</button>`).join('')}</div><div class="box">${pm=='e'?'<input id="pl" placeholder="Libellé : repas, carburant, nuitée">':''}<input id="pa" placeholder="${pm=='e'?'Montant total en DH':'Montant versé par chacun'}"><div>${pm=='e'?'Bénéficiaires':'Versé par'} :<br>${part.p.filter(x=>pm=='e'||x.i!=part.id).map(x=>`<label class="ck"><input type="checkbox" class="pc" value="${E(x.i)}" style="width:auto"> ${E(x.n)}</label>`).join('')}</div><button id="ps" onclick="send()">Envoyer</button></div>${sent.length?`<div class="box"><b>Envoyé (ajouté au bilan dès que le président ouvre l’application)</b><br>${sent.map(E).join('<br>')}</div>`:''}`}
+ return h+bye}
 const E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $=id=>document.getElementById(id),V=id=>$(id).value.trim(),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const raw=i=>(D.m.find(x=>x.id==i)||{}).n||'?',name=i=>E(tn(i));
@@ -73,7 +98,7 @@ async function forgot(){const p=V('p'),b=D.m.find(x=>x.r=='boss'),bad=badPin(p,b
 const A={
  own_(){if(me.r!='boss')return 'Réservé au président';const p=V('np'),bad=badPin(p,me.id);if(bad)return bad;D.m.find(x=>x.id==me.id).pin=p},
  renew(i){if(me.r!='boss')return 'Réservé au président';const x=D.m.find(m=>m.id==i);x.pin=pin();x.pd=Date.now()},
- code(){const t=trip();if(t.sh)F.del('share/'+t.sh).catch(fail);t.sh=[...crypto.getRandomValues(new Uint8Array(12))].map(v=>(v%36).toString(36)).join('');t.pd=Date.now()},
+ code(){const t=trip();Object.values(t.ac||{}).forEach(drop_);t.ac={};t.pd=Date.now()},
  enter(){const m=D.m.find(x=>x.id==$('who').value);if(!m)return 'Choisissez votre nom';me={...m,r:'rider',g:gt};tab='rep'},
  zero(){if(me.r!='boss')return 'Réservé au président';trip().x=[]},
  first(){const n=V('n');if(!n||!/^\d{4}$/.test(V('p')))return 'Saisissez votre nom et un code à 4 chiffres';me={id:uid(),n,ph:'',r:'boss',pin:V('p')};D.m=[me];tab='mem'},
@@ -91,7 +116,7 @@ const A={
  exp(){const a=cents(V('a')),l=V('l'),b=picked('eb');if(!l||!(a>0)||!$('by').value||!b.length)return 'Complétez le libellé, le montant et les bénéficiaires';trip().x.push({k:'e',l,a,by:$('by').value,f:b,d:Date.now()})},
  dep(){const a=cents(V('da')),to=$('to').value,l=picked('df').filter(i=>i!=to);if(!to||!l.length||!(a>0))return 'Choisissez le trésorier, cochez les participants et saisissez le montant';l.forEach(from=>trip().x.push({k:'d',a,from,to,d:Date.now()}))},
  del(i){trip().x.splice(+i,1)},
- drop(){if(trip().sh)F.del('share/'+trip().sh).catch(fail);D.t=D.t.filter(x=>x.id!=D.cur);D.cur=null;tab='trips'},
+ drop(){Object.values(trip().ac||{}).forEach(drop_);D.t=D.t.filter(x=>x.id!=D.cur);D.cur=null;tab='trips'},
  edit(){const t=trip(),n=V('en'),p=picked('ep');if(me.r!='boss')return 'Réservé au président';if(!n||!p.length)return 'Saisissez le nom et cochez au moins un participant';const busy=t.p.filter(i=>!p.includes(i)&&t.x.some(x=>x.k=='d'?x.from==i||x.to==i:x.by==i||x.f.includes(i)));if(busy.length)return 'Impossible de retirer '+busy.map(raw).join(', ')+' : supprimez d’abord ses opérations';t.n=n;t.p=p}
 };
 function act(k,a,b){msg=A[k](a,b)||'';if(msg){alertBox(msg);msg='';return}save();draw()}
@@ -101,9 +126,9 @@ function preview(){const o=$('pv');if(!o)return;const a=cents(V('a')),b=picked('
 function vcf(input){const file=input.files[0];if(!file)return;file.text().then(t=>{let n=0;t.replace(/\r?\n[ \t]/g,'').split(/END:VCARD/i).forEach(c=>{const nm=c.match(/^FN[^:\n]*:(.+)$/mi),tel=c.match(/^(?:item\d+\.)?TEL[^:\n]*:(.+)$/mi);if(!nm||!tel)return;const ph=tel[1].trim();if(D.m.some(x=>x.ph==ph))return;D.m.push({id:uid(),n:nm[1].trim(),ph,r:'rider',pin:pin()});n++});save();draw();alertBox(n+' contact(s) ajouté(s)')})}
 let armed=null;function del(e,i){if(armed===e)return act('del',i);armed=e;e.textContent='Confirmer ?'}
 function draw(){const a=$('app'),nv=$('nav'),note=msg?`<p class="neg" role="alert">${msg}</p>`:'';nv.hidden=!me;$('hd').className=me?'small':'';
- if(CODE&&!loading){const p=shared&&shared.p;a.innerHTML=p?`<div class="box"><h2>${E(shared.n)}</h2><select aria-label="Votre nom" onchange="who=this.value;draw()"><option value="">— Choisissez votre nom —</option>${Object.keys(p).map(i=>`<option value="${i}" ${i==who?'selected':''}>${E(p[i].n)}</option>`).join('')}</select>${p[who]?`<div style="white-space:pre-line">${E(p[who].x)}</div>`:''}</div>`:'<div class="box">Lien expiré ou invalide : demandez un nouveau lien au président.</div>';return}
  if(!me&&loading){a.innerHTML='<div class="box">Chargement…</div>';return}
- if(!me){a.innerHTML=`<div class="box"><h2>Connexion</h2>${note}<button onclick="F.login().catch(()=>alertBox('Connexion annulée ou domaine non autorisé'))">Se connecter avec Google</button></div>`;return}
+ if(CODE){a.innerHTML=guest();return}
+ if(!me){a.innerHTML=`<div class="box"><h2>Participant</h2><input id="cd" placeholder="Code reçu du président" autocapitalize="characters" maxlength="8"><button onclick="enterCode()">Entrer</button></div><div class="box">${note}<button class="line" onclick="F.login().catch(()=>alertBox('Connexion annulée ou domaine non autorisé'))">Espace président (Google)</button></div>`;return}
  const g=!me&&gt&&D.t.find(x=>x.id==gt);if(g){a.innerHTML=`<div class="box"><h2>${E(g.n)}</h2><select id="who" aria-label="Votre nom"><option value="">— Choisissez votre nom —</option>${g.p.map(i=>`<option value="${i}">${E(raw(i))}</option>`).join('')}</select>${note}<button onclick="act('enter')">Voir mon rapport</button></div>`;return}
  if(!me){a.innerHTML=`<div class="box">${D.m.length?`<h2>Connexion</h2><input id="p" type="password" inputmode="numeric" maxlength="4" placeholder="Code secret">${note}<button onclick="act('login')">Entrer</button><button class="line" onclick="forgot()">Code du président oublié ?</button>`:`<h2>Compte du président</h2><input id="n" placeholder="Nom du président"><input id="p" inputmode="numeric" maxlength="4" placeholder="Choisissez un code à 4 chiffres">${note}<button onclick="act('first')">Créer le compte</button>`}</div>`;return}
  if(me.g){if(!D.t.some(x=>x.id==me.g&&x.p.includes(me.id))){me=null;gt=null;return draw()}D.cur=me.g;tab='rep'}
@@ -115,7 +140,7 @@ function draw(){const a=$('app'),nv=$('nav'),note=msg?`<p class="neg" role="aler
  else if(tab=='trips'){h+='<h2>Sorties</h2>';if(can())h+=`<div class="box"><input id="n" placeholder="Nom de la sortie (ex. Ifrane)"><input placeholder="Chercher : premières lettres du nom" oninput="filt(this.value)"><div>Participants :<br>${checks('tp',D.m.map(x=>x.id))}</div><button onclick="act('trip')">Créer la sortie</button></div>`;
   h+=D.t.filter(x=>can()||x.p.includes(me.id)).reverse().map(x=>`<button class="line" onclick="act('open','${x.id}')">${E(x.n)} (${x.p.length} participants)</button>`).join('')}
  else if(!ok)h+='<div class="box">Choisissez d’abord une sortie dans la page « Sorties ».</div>';
- else if(tab=='ops'){h+=`<h2>${E(t.n)}</h2>`;if(me.r=='boss')h+=`<details class="box"><summary>Lien pour les participants (30 jours)</summary>${t.sh?`<p class="pos">Valable jusqu’au ${until(t)}</p>`+link('https://wa.me/?text='+encodeURIComponent(`RKRC — ${t.n}\nVotre rapport : ${location.origin+location.pathname}?c=${t.sh}`),'Envoyer le lien par WhatsApp'):''}<button onclick="act('code')">${t.sh?'Nouveau lien':'Créer le lien'}</button></details>`;if(me.r=='boss')h+=`<details class="box"><summary>Modifier la sortie</summary><input id="en" aria-label="Nom de la sortie" value="${E(t.n)}"><div>Participants :<br>${D.m.map(m=>`<label class="ck"><input type="checkbox" class="ep" value="${m.id}" ${t.p.includes(m.id)?'checked':''} style="width:auto"> ${E(m.n)}</label>`).join('')}</div><button onclick="act('edit')">Enregistrer les modifications</button><button class="line neg" onclick="if(this.dataset.ok)act('drop');else{this.dataset.ok=1;this.textContent='Confirmer : supprimer la sortie et toutes ses opérations'}">Supprimer la sortie</button><button class="line neg" onclick="if(this.dataset.ok)act('zero');else{this.dataset.ok=1;this.textContent='Confirmer : effacer toutes les opérations'}">Remettre les dépenses à zéro</button></details>`;if(can()||cs(t).includes(me.id)){h+=`<div style="display:flex;gap:8px">${[['e','Dépense'],['d','Avance / collecte']].map(([k,l])=>`<button class="${mode==k?'':'line'}" onclick="mode='${k}';draw()">${l}</button>`).join('')}</div><div class="box">`;
+ else if(tab=='ops'){h+=`<h2>${E(t.n)}</h2>`;if(me.r=='boss')h+=`<div class="box"><b>📲 Envoyer l’application et le code</b><br><small>Codes valables jusqu’au ${until(t)}</small>${t.p.map(i=>{const x=D.m.find(m=>m.id==i)||{},c=(t.ac||{})[i];return c?link(wa(x.ph||'',`Bonjour ${x.n}, voici l'application RKRC pour « ${t.n} ».\n${location.origin+location.pathname}?c=${c}\nVotre code : ${c}\niPhone : ouvrez dans Safari, Partager, « Sur l'écran d'accueil ».\nAndroid : ouvrez dans Chrome, menu, « Ajouter à l'écran d'accueil ».`),'Envoyer à '+E(x.n)+' : '+c,'line'):''}).join('')}<button class="line" onclick="act('code')">Nouveaux codes (30 jours)</button></div>`;if(me.r=='boss')h+=`<details class="box"><summary>Modifier la sortie</summary><input id="en" aria-label="Nom de la sortie" value="${E(t.n)}"><div>Participants :<br>${D.m.map(m=>`<label class="ck"><input type="checkbox" class="ep" value="${m.id}" ${t.p.includes(m.id)?'checked':''} style="width:auto"> ${E(m.n)}</label>`).join('')}</div><button onclick="act('edit')">Enregistrer les modifications</button><button class="line neg" onclick="if(this.dataset.ok)act('drop');else{this.dataset.ok=1;this.textContent='Confirmer : supprimer la sortie et toutes ses opérations'}">Supprimer la sortie</button><button class="line neg" onclick="if(this.dataset.ok)act('zero');else{this.dataset.ok=1;this.textContent='Confirmer : effacer toutes les opérations'}">Remettre les dépenses à zéro</button></details>`;if(can()||cs(t).includes(me.id)){h+=`<div style="display:flex;gap:8px">${[['e','Dépense'],['d','Avance / collecte']].map(([k,l])=>`<button class="${mode==k?'':'line'}" onclick="mode='${k}';draw()">${l}</button>`).join('')}</div><div class="box">`;
    h+=mode=='e'?`<input id="l" placeholder="Libellé : repas, carburant, nuitée"><input id="a" inputmode="text" placeholder="Montant en DH (ex. 35*4 ou 120+45)" oninput="show(this,'ra');preview()" onchange="res(this,'ra')"><p id="ra" class="pos"></p><label>Payé par<select id="by">${opts(t.p,cs(t).length==1?cs(t)[0]:'')}</select></label><div onchange="preview()">Bénéficiaires :<br>${checks('eb',t.p)}</div><button class="line" onclick="all_('eb')">Tout cocher / décocher</button><button class="line" onclick="times()">Prix par personne × nombre de bénéficiaires</button><p id="pv"></p><button onclick="act('exp')">Enregistrer la dépense</button></div>`:`<div>Versé par :<br>${checks('df',t.p)}</div><button class="line" onclick="all_('df')">Tout cocher / décocher</button><label>Reçu par le responsable<select id="to">${opts(t.p,cs(t).length==1?cs(t)[0]:'')}</select></label><input id="da" inputmode="text" placeholder="Montant versé par chaque personne cochée" oninput="show(this,'rd')" onchange="res(this,'rd')"><p id="rd" class="pos"></p><button onclick="act('dep')">Enregistrer l’avance</button></div>`}
   h+=t.x.map((x,i)=>`<div class="row"><span>${E(desc(x))}<br><b>${f(x.a)}</b></span>${can()||cs(t).includes(me.id)?`<button class="sm line" onclick="del(this,${i})">Supprimer</button>`:''}</div>`).join('')||'<p><small>Aucune opération pour le moment.</small></p>'}
  else{const c=calc(t),txt=report(t);h+=`<h2>Bilan : ${E(t.n)}</h2>${t.p.includes(me.id)?`<div class="box" style="white-space:pre-line"><b>Mon rapport</b>\n${E(mine(t,me.id).replace(/\*/g,''))}</div>`:''}${caisse(t)?`<div class="box" style="white-space:pre-line">${E(caisse(t))}</div>`:''}<div class="box">${t.p.map(i=>`<div class="row"><span>${name(i)}<br><small>${detail(t,i).map(d=>E(d)+'<br>').join('')}Sa part : ${f(c.s[i])}<br><b>A payé : ${f(t.x.filter(x=>x.k=='e'&&x.by==i).reduce((v,x)=>v+x.a,0))}</b>${c.h[i]?', reste en caisse : '+f(c.h[i]):''}</small></span><b class="${c.b[i]<0?'neg':'pos'}">${sold(c.b[i])}</b></div>`).join('')}</div>
@@ -126,8 +151,8 @@ draw();
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import{getFirestore,doc,getDoc,setDoc,deleteDoc}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import{getFirestore,doc,getDoc,setDoc,deleteDoc,addDoc,collection,onSnapshot}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const app=initializeApp({apiKey:"AIzaSyAX5-iEqTS26tnI8AKbws-Q-YJT3g1X8AY",authDomain:"rkrc-a5385.firebaseapp.com",projectId:"rkrc-a5385",storageBucket:"rkrc-a5385.firebasestorage.app",messagingSenderId:"1040287915455",appId:"1:1040287915455:web:25a3361f762d39e035550a"});
 const au=getAuth(app),fs=getFirestore(app),d=p=>doc(fs,p);
-window.boot({get:async p=>(await getDoc(d(p))).data(),set:(p,v)=>setDoc(d(p),v),del:p=>deleteDoc(d(p)),login:()=>signInWithPopup(au,new GoogleAuthProvider()),logout:()=>signOut(au),auth:f=>onAuthStateChanged(au,f)});
+window.boot({get:async p=>(await getDoc(d(p))).data(),set:(p,v)=>setDoc(d(p),v),del:p=>deleteDoc(d(p)),add:(p,v)=>addDoc(collection(fs,p),v),watch:(p,ok,no)=>onSnapshot(d(p),x=>ok(x.data()||null),no),inbox:ok=>onSnapshot(collection(fs,'inbox'),q=>ok(q.docs.map(x=>({...x.data(),id:x.id}))),()=>{}),login:()=>signInWithPopup(au,new GoogleAuthProvider()),logout:()=>signOut(au),auth:f=>onAuthStateChanged(au,f)});
 </script></body></html>
