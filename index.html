@@ -35,16 +35,20 @@ function push(){if(!F||!F.user)return Promise.reject();
  D.t.forEach(t=>t.p.forEach(i=>{const tr=cs(t).includes(i),cash=tr||(D.m.find(m=>m.id==i)||{}).r=='cash';F.set('access/'+t.key+'-'+t.ac[i],{n:t.n,ops:t.x.map(x=>desc(x)+' : '+f(x.a)).reverse(),me:raw(i),id:i,x:mine(t,i).replace(/\*/g,''),g:report(t).replace(/\*/g,'').replace(/ 💰 Trésorier de caisse/g,''),cash,tr,p:cash?t.p.map(k=>({i:k,n:raw(k)})):[],exp:new Date(t.pd+30*864e5)}).catch(fail)}));
  return done}
 const save=()=>{local();push().catch(()=>{})};
-function receive(list){if(!me||!list.length)return;const used=[];list.forEach(o=>{used.push(o);let t,w;D.t.forEach(y=>Object.keys(y.ac||{}).forEach(i=>{if(y.key+'-'+y.ac[i]==o.code){t=y;w=i}}));
-  if(!t||!(cs(t).includes(w)||t.p.includes(w)&&o.k=='e'&&(D.m.find(m=>m.id==w)||{}).r=='cash')||!Number.isInteger(o.a)||o.a<=0||t.x.some(x=>x.id==o.id))return;const has=i=>t.p.includes(i),d=Number(o.d)||Date.now();
+function receive(list){if(!me||!list.length)return;const used=[];let added=0;list.forEach(o=>{let t,w;D.t.forEach(y=>Object.keys(y.ac||{}).forEach(i=>{if(y.key+'-'+y.ac[i]==o.code){t=y;w=i}}));
+  if(t&&t.x.some(x=>x.id==o.id)){used.push(o);return}
+  if(!t||!(cs(t).includes(w)||t.p.includes(w)&&o.k=='e'&&(D.m.find(m=>m.id==w)||{}).r=='cash')||!Number.isInteger(o.a)||o.a<=0)return;const has=i=>t.p.includes(i),d=Number(o.d)||Date.now();
+  const before=t.x.length;
   if(o.k=='e'&&Array.isArray(o.f)&&o.f.length&&o.f.every(has))t.x.push({id:o.id,k:'e',l:String(o.l).slice(0,60),a:o.a,by:w,f:[...new Set(o.f)],d});
-  else if(o.k=='d'&&has(o.from))t.x.push({id:o.id,k:'d',a:o.a,from:o.from,to:w,d})});
- local();push().then(()=>used.forEach(o=>{F.del('inbox/'+o.id).catch(()=>{});F.del('rooms/'+String(o.code).split('-')[0]+'/feed/'+o.id).catch(()=>{})})).catch(()=>{});if(!['INPUT','SELECT'].includes((document.activeElement||{}).tagName))draw()}
+  else if(o.k=='d'&&has(o.from))t.x.push({id:o.id,k:'d',a:o.a,from:o.from,to:w,d});if(t.x.length>before){used.push(o);added++}});
+ if(added)alertBox('✅ '+added+' saisie(s) reçue(s) et enregistrée(s)');if(list.length>used.length)setTimeout(()=>alertBox('⚠️ '+(list.length-used.length)+' saisie(s) non prise(s) en compte'),3600);
+ local();push().then(()=>used.forEach(o=>{F.del('inbox/'+o.id).catch(()=>{});F.del('rooms/'+String(o.code).split('-')[0]+'/feed/'+o.id).catch(()=>{})})).catch(()=>{});fresh()}
+const fresh=()=>{const e=document.activeElement;if(!(e&&e.tagName=='INPUT'&&e.type!='checkbox'&&e.value))draw()};
 let stop=null;
 window.boot=api=>{F=api;
  if(CODE){F.watch('access/'+CODE,v=>{part=v;loading=false;if(v&&!stopFeed)stopFeed=F.feed('rooms/'+KEY+'/feed',l=>{feed=l.sort((a,b)=>b.d-a.d);redraw()});redraw()},()=>{part=null;loading=false;draw()});return}
  if(KEY){loading=false;draw()}
- F.auth(async u=>{F.user=u;me=null;if(stop){stop();stop=null}if(u){try{const x=await F.get('club/data');if(x){const d=JSON.parse(x.json);D.m=d.m;D.t=d.t;last=''}else{D.m=[{id:uid(),n:u.displayName||'Président',ph:'',r:'boss'}];D.t=[]}me=D.m.find(m=>m.r=='boss');D.cur=localStorage.rkrcCur||null;if(!D.t.some(y=>y.id==D.cur))D.cur=D.t.length?D.t[D.t.length-1].id:null;tab=D.cur?'ops':'mem';save();stop=F.inbox(receive)}catch(e){F.user=null;msg='Ce compte Google n’est pas autorisé'}}loading=false;draw()})};
+ F.auth(async u=>{F.user=u;me=null;if(stop){stop();stop=null}if(u){try{const x=await F.get('club/data');if(x){const d=JSON.parse(x.json);D.m=d.m;D.t=d.t;last=''}else{D.m=[{id:uid(),n:u.displayName||'Président',ph:'',r:'boss'}];D.t=[]}me=D.m.find(m=>m.r=='boss');D.cur=localStorage.rkrcCur||null;if(!D.t.some(y=>y.id==D.cur))D.cur=D.t.length?D.t[D.t.length-1].id:null;tab=D.cur?'ops':'mem';save();const s1=F.watch('club/data',v=>{if(!v||v.json==last)return;last=v.json;const n=JSON.parse(v.json);D.m=n.m;D.t=n.t;me=D.m.find(m=>m.r=='boss');ed=null;fresh()},()=>{}),s2=F.inbox(receive);stop=()=>{s1&&s1();s2()}}catch(e){F.user=null;msg='Ce compte Google n’est pas autorisé'}}loading=false;draw()})};
 const redraw=()=>{if(!document.querySelector('#pl:not(:placeholder-shown),#pa:not(:placeholder-shown),.pc:checked'))draw()};
 function enterCode(){const c=V('cd');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');try{localStorage.rkrcKey=KEY;localStorage.rkrcCode=KEY+'-'+c}catch(e){}location.href=location.pathname+'?k='+KEY}
 function leave(){try{delete localStorage.rkrcCode}catch(e){}location.href=location.pathname+'?k='+KEY}
