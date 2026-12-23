@@ -51,11 +51,11 @@ let stop=null;
 const asDg=id=>({...(D.m.find(m=>m.id==id)||{id,n:'Délégué',ph:''}),r:'boss',dg:true});
 function dgOut(){try{delete localStorage.rkrcDg}catch(e){}location.href=location.pathname+'?a='+TK}
 function dgCode(){const c=V('cd');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');try{localStorage.rkrcA=TK;localStorage.rkrcDg=TK+'-'+c}catch(e){}location.href=location.pathname+'?a='+TK}
-async function bootDg(){const stopped=()=>{me=null;loading=false;msg='Accès terminé ou code incorrect : demandez un nouvel accès au président';if(stop){stop();stop=null}draw()};
- try{const u=await F.anon();const g=await F.get('deleg/'+DG);if(!g)return stopped();await F.set('sessions/'+u.uid,{code:DG});const x=await F.get('club/data');if(!x)return stopped();
+async function bootDg(){let step=1;const stopped=e=>{me=null;loading=false;const c=(e&&e.code)||'';msg=step==1?'Connexion anonyme non activée dans Firebase (étape 1 : '+c+')':c&&step>2?'Règles Firebase non à jour (étape '+step+' : '+c+')':'Accès terminé, code incorrect ou règles Firebase non publiées (étape '+step+(c?' : '+c:'')+')';if(stop){stop();stop=null}draw()};
+ try{const u=await F.anon();step=2;const g=await F.get('deleg/'+DG);if(!g)return stopped();step=3;await F.set('sessions/'+u.uid,{code:DG});step=4;const x=await F.get('club/data');if(!x)return stopped();
   const v=JSON.parse(x.json);D.m=v.m;D.t=v.t;D.dg=v.dg;F.user=u;me=asDg(g.m);D.cur=localStorage.rkrcCur||null;if(!D.t.some(y=>y.id==D.cur))D.cur=D.t.length?D.t[D.t.length-1].id:null;tab=D.cur?'ops':'mem';loading=false;last='';save();
   const s1=F.watch('club/data',y=>{if(!y||y.json==last)return;last=y.json;const n=JSON.parse(y.json);D.m=n.m;D.t=n.t;D.dg=n.dg;me=asDg(g.m);ed=null;fresh()},stopped),s2=F.inbox(receive),s3=F.watch('deleg/'+DG,y=>{if(!y)stopped()},stopped),tm=setInterval(()=>{if(Date.now()>g.until)stopped()},15000);
-  stop=()=>{s1&&s1();s2&&s2();s3&&s3();clearInterval(tm)};draw()}catch(e){stopped()}}
+  stop=()=>{s1&&s1();s2&&s2();s3&&s3();clearInterval(tm)};draw()}catch(e){stopped(e)}}
 window.boot=api=>{F=api;
  if(TK){if(DG)bootDg();else{loading=false;draw()}return}
  if(CODE){F.watch('access/'+CODE,v=>{part=v;loading=false;if(v&&!stopFeed)stopFeed=F.feed('rooms/'+KEY+'/feed',l=>{feed=l.sort((a,b)=>b.d-a.d);redraw()});redraw()},()=>{part=null;loading=false;draw()});return}
@@ -141,7 +141,7 @@ const A={
  login(){const x=D.m.find(x=>x.pin==V('p'));if(x){if(x.r!='boss'&&expired(x))return 'Code expiré : demandez un nouveau code au président';me=x;tab='trips';return}const t=D.t.find(x=>x.pin&&x.pin==V('p'));if(!t)return 'Code incorrect';if(expired(t))return 'Code expiré : demandez un nouveau code au président';gt=t.id},
  out(){F.logout();if(me&&me.dg){dgOut();return}me=null},
  grant(){if(me.r!='boss'||me.dg)return 'Réservé au président';const m=$('dm').value,n=Number(V('dn').replace(',','.')),h=$('du').value=='j'?24:1;if(!m||!(n>0)||n*h>8760)return 'Choisissez la personne et la durée';
-  if(D.dg)F.del('deleg/'+D.dg.tk+'-'+D.dg.pin).catch(fail);const g={m,tk:rnd(24,'abcdefghjkmnpqrstuvwxyz23456789'),pin:rnd(4,'0123456789'),until:Date.now()+Math.round(n*h*36e5)};D.dg=g;F.set('deleg/'+g.tk+'-'+g.pin,{m,until:g.until,exp:new Date(g.until)}).catch(fail)},
+  if(D.dg)F.del('deleg/'+D.dg.tk+'-'+D.dg.pin).catch(fail);const g={m,tk:rnd(24,'abcdefghjkmnpqrstuvwxyz23456789'),pin:rnd(4,'0123456789'),until:Date.now()+Math.round(n*h*36e5)};D.dg=g;F.set('deleg/'+g.tk+'-'+g.pin,{m,until:g.until,exp:new Date(g.until)}).catch(()=>{D.dg=null;save();draw();setTimeout(()=>alert('Accès NON créé : publiez les nouvelles règles Firebase, puis réessayez.'))})},
  revoke(){if(me.r!='boss'||me.dg)return 'Réservé au président';if(D.dg)F.del('deleg/'+D.dg.tk+'-'+D.dg.pin).catch(fail);D.dg=null},
  imp(){if(!confirm('Remplacer toutes les données ?'))return 'Importation annulée';let d;try{d=JSON.parse(V('js'))}catch(e){}if(!d||!d.m||!d.t)return 'Données invalides';D.m=d.m;D.t=d.t;D.cur=null;me=D.m.find(m=>m.r=='boss')},
  member(){const n=V('n');if(!n)return 'Saisissez le nom du membre';const old=D.m.find(x=>x.n.toLowerCase()==n.toLowerCase());if(old){old.ph=V('ph')||old.ph;old.ti=$('ti').value=='Autre'&&V('tio')||$('ti').value;return}D.m.push({id:uid(),n,ph:V('ph'),r:$('r').value,ti:$('ti').value=='Autre'&&V('tio')||$('ti').value,pin:pin(),pd:Date.now()})},
