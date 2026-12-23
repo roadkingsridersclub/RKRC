@@ -36,7 +36,9 @@ const saved=k=>sessionStorage.getItem(k)||localStorage.getItem(k)||'';
 const keepOn=()=>{const c=document.getElementById('keep');return !c||c.checked};
 const remember=(k,v)=>(keepOn()?localStorage:sessionStorage).setItem(k,v);
 const forget=()=>['rkrcKey','rkrcCode','rkrcA','rkrcDg'].forEach(k=>{localStorage.removeItem(k);sessionStorage.removeItem(k)});
-const keepBox=()=>'<label class="ck"><input type="checkbox" id="keep" checked style="width:auto"> Rester connecté sur ce téléphone</label>';
+const kept=k=>{try{return String(localStorage.getItem(k)||'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')}catch(e){return ''}};
+const keepCode=(k,v)=>{try{keepOn()?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
+const keepBox=()=>'<label class="ck"><input type="checkbox" id="keep" checked style="width:auto" onchange="if(!this.checked){try{localStorage.removeItem(\'rkrcPw\');localStorage.removeItem(\'rkrcLast\')}catch(e){}}"> Garder mon code sur ce téléphone</label>';
 try{KEY=KEY||saved('rkrcKey');const c=saved('rkrcCode');if(KEY&&c.startsWith(KEY+'-'))CODE=c}catch(e){}
 let TK='',DG='';
 try{const q=new URLSearchParams(location.search);TK=q.get('a')||(q.get('k')?'':saved('rkrcA'));if(TK){KEY='';CODE='';const c=saved('rkrcDg');if(c.startsWith(TK+'-'))DG=c}}catch(e){}
@@ -68,7 +70,7 @@ let stop=null;
 const asDg=id=>({...(D.m.find(m=>m.id==id)||{id,n:'Délégué',ph:''}),r:'boss',dg:true});
 function dropDg(){const g=D.dg;if(!g)return;F.del('deleg/'+g.tk+'-'+g.pin).catch(fail);if(g.c8)F.del('access/'+g.c8).catch(()=>{})}
 function dgOut(){leave()}
-function dgCode(){const c=V('cd');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');try{remember('rkrcA',TK);remember('rkrcDg',TK+'-'+c)}catch(e){}location.href=location.pathname+'?a='+TK}
+function dgCode(){const c=V('cd');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');try{keepCode('rkrcLast',c);remember('rkrcA',TK);remember('rkrcDg',TK+'-'+c)}catch(e){}location.href=location.pathname+'?a='+TK}
 async function bootDg(){let step=1;const stopped=e=>{me=null;loading=false;const c=(e&&e.code)||'';msg=step==1?'Connexion anonyme non activée dans Firebase (étape 1 : '+c+')':c&&step>2?'Règles Firebase non à jour (étape '+step+' : '+c+')':'Accès terminé, code incorrect ou règles Firebase non publiées (étape '+step+(c?' : '+c:'')+')';if(stop){stop();stop=null}draw()};
  try{const u=await F.anon();step=2;const g=await F.get('deleg/'+DG);if(!g)return stopped();step=3;await F.set('sessions/'+u.uid,{code:DG});step=4;const x=await F.get('club/data');if(!x)return stopped();
   const v=JSON.parse(x.json);D.m=v.m;D.t=v.t;D.dg=v.dg;F.user=u;me=asDg(g.m);D.cur=localStorage.rkrcCur||null;if(!D.t.some(y=>y.id==D.cur))D.cur=(D.t.filter(y=>!y.arc).pop()||{}).id||null;tab=D.cur?'ops':'mem';loading=false;last='';save();
@@ -84,7 +86,7 @@ function goBoss(){try{forget()}catch(e){}location.href=location.pathname}
 const fromLink=()=>/[?&][ka]=/.test(location.search);
 function role(){const x=((part.raw||{}).p||[]).find(y=>y.i==part.id)||{},tr=((part.raw||{}).cs||[]).includes(part.id);
  return `<div class="box"><span class="nm">${E(part.me)}</span> <span class="q">${E(x.q||'Participant')}</span>${tr?'<span class="q">Trésorier de caisse</span>':''}<br><b>Vos droits :</b><br>• Consulter votre rapport et le bilan du groupe<br>• Confirmer les paiements reçus${part.cash?'<br>• Saisir des dépenses<br>• Collecter des avances et gérer votre caisse':'<br><small>Saisie des dépenses : non autorisée</small>'}</div>`}
-function enterCode(){const c=V('cd');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');try{remember('rkrcKey',KEY);remember('rkrcCode',KEY+'-'+c)}catch(e){}location.href=location.pathname+'?k='+KEY}
+function enterCode(){const c=V('cd');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');try{keepCode('rkrcLast',c);remember('rkrcKey',KEY);remember('rkrcCode',KEY+'-'+c)}catch(e){}location.href=location.pathname+'?k='+KEY}
 function leave(){try{forget();localStorage.rkrcSel='m'}catch(e){}location.href=location.pathname}
 async function send(){const a=cents(V('pa')),o={code:CODE,k:pm,a,d:Date.now()};
  if(!(a>0))return alertBox('Saisissez le montant');
@@ -226,15 +228,16 @@ function sheet(t){const c=calc(t),q=i=>tt(D.m.find(m=>m.id==i)||{}),who=i=>`<b>$
  <p class="r">Le Président du club : <b>${E(boss)}</b><br>Rapport établi le ${day(Date.now())}</p>`}
 function printReport(id){const t=D.t.find(x=>x.id==id);if(!t)return;$('print').innerHTML=sheet(t);const old=document.title;document.title='RKRC - '+t.n;window.print();setTimeout(()=>document.title=old,1000)}
 let sel='';try{if(localStorage.rkrcBoss)sel='p';else if(localStorage.rkrcSel)sel=localStorage.rkrcSel}catch(e){}const BOSS='sabiraboudahr@gmail.com';
-const codeBox=()=>`<input id="cd" name="c${Date.now()}" autocomplete="off" inputmode="numeric" maxlength="9" placeholder="Votre code (8 chiffres)">${keepBox()}<button onclick="joinCode()">Se connecter</button>`;
+const codeBox=()=>`<input id="cd" name="c${Date.now()}" autocomplete="off" inputmode="numeric" maxlength="9" placeholder="Votre code (8 chiffres)" value="${kept('rkrcLast')}">${keepBox()}<button onclick="joinCode()">Se connecter</button>`;
 async function joinCode(){const c=V('cd').replace(/\s/g,'');if(/^\d{4}$/.test(c)&&KEY)return enterCode();if(/^\d{4}$/.test(c)&&TK)return dgCode();if(!/^\d{8}$/.test(c))return alertBox('Le code contient 8 chiffres');
  try{const x=await F.get('access/'+c);if(!x||!(x.ref||x.dg))throw 0;forget();localStorage.rkrcSel='m';
+  keepCode('rkrcLast',c);
   if(x.ref){const k=x.ref.split('-')[0];remember('rkrcKey',k);remember('rkrcCode',x.ref);location.href=location.pathname+'?k='+k}else{const k=x.dg.split('-')[0];remember('rkrcA',k);remember('rkrcDg',x.dg);location.href=location.pathname+'?a='+k}}catch(e){alertBox('Code incorrect ou expiré : demandez un nouveau code au président')}}
 function welcome(note){const back='<button class="line" onclick="sel=\'\';msg=\'\';draw()">← Retour</button>';
- if(sel=='p')return `<div class="box"><h2>Espace Président</h2>${note}<input id="pw" type="password" autocomplete="current-password" placeholder="Votre code secret">${keepBox()}<button onclick="passLogin()">Se connecter</button><button class="line" onclick="passReset()">Code oublié ou à créer</button><button class="line" onclick="F.login(keepOn()).catch(()=>alertBox('Connexion annulée : utilisez e-mail et mot de passe'))">Se connecter avec Google</button>${back}</div>`;
+ if(sel=='p')return `<div class="box"><h2>Espace Président</h2>${note}<input id="pw" type="password" autocomplete="current-password" placeholder="Votre code secret" value="${kept('rkrcPw')}">${keepBox()}<button onclick="passLogin()">Se connecter</button><button class="line" onclick="passReset()">Code oublié ou à créer</button><button class="line" onclick="F.login(keepOn()).catch(()=>alertBox('Connexion annulée : utilisez e-mail et mot de passe'))">Se connecter avec Google</button>${back}</div>`;
  if(sel=='m')return `<div class="box"><h2>Espace Membres</h2>${note}${codeBox()}<small>Le code est envoyé par le président. Vous ne le saisissez qu’une fois.</small>${back}</div>`;
  return `<div class="box"><h2>Connexion</h2><p style="text-align:center">Gestion des dépenses du club<br><small>Veuillez choisir votre espace</small></p>${note}<button onclick="sel='p';msg='';draw()">Espace Président</button><button class="line" onclick="sel='m';msg='';draw()">Espace Membres</button></div>`}
-function passLogin(){const p=V('pw');if(!p)return alertBox('Saisissez votre code');F.pass(BOSS,p,keepOn()).catch(x=>alertBox(x&&x.code=='auth/operation-not-allowed'?'Activez « E-mail / Mot de passe » dans Firebase':'Code incorrect'))}
+function passLogin(){const p=V('pw');if(!p)return alertBox('Saisissez votre code');{const k=keepOn();F.pass(BOSS,p,k).then(()=>{try{k?localStorage.rkrcPw=p:localStorage.removeItem('rkrcPw')}catch(e){}}).catch(x=>alertBox(x&&x.code=='auth/operation-not-allowed'?'Activez « E-mail / Mot de passe » dans Firebase':'Code incorrect'))}}
 function passReset(){F.reset(BOSS).then(()=>alert('Un message vient d’être envoyé à '+BOSS+'. Ouvrez-le (voir aussi les spams), choisissez votre code (au moins 6 caractères), puis revenez ici.')).catch(()=>alertBox('Envoi impossible : vérifiez la connexion'))}
 function joinLink(){const l=V('lk'),c=V('cd'),k=(l.match(/[?&]k=([a-z0-9]+)/i)||[])[1],g=(l.match(/[?&]a=([a-z0-9]+)/i)||[])[1];if(!k&&!g)return alertBox('Collez le lien complet reçu du président');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');
  try{if(k){remember('rkrcKey',k);remember('rkrcCode',k+'-'+c)}else{remember('rkrcA',g);remember('rkrcDg',g+'-'+c)}}catch(x){}location.href=location.pathname+(k?'?k='+k:'?a='+g)}
