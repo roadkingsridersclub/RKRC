@@ -31,9 +31,14 @@ let D={m:[],t:[],cur:null},me=null,tab='trips',msg='',mode='e';
 try{D=JSON.parse(localStorage.rkrc)||D}catch(e){}
 let gOpen=false,F=null,last='',loading=true,part=null,sent=[],pm='e';
 let KEY=new URLSearchParams(location.search).get('k')||'',CODE='',feed=[],stopFeed=null;
-try{KEY=KEY||localStorage.rkrcKey||'';const c=localStorage.rkrcCode||'';if(KEY&&c.startsWith(KEY+'-'))CODE=c}catch(e){}
+const saved=k=>sessionStorage.getItem(k)||localStorage.getItem(k)||'';
+const keepOn=()=>{const c=document.getElementById('keep');return !c||c.checked};
+const remember=(k,v)=>(keepOn()?localStorage:sessionStorage).setItem(k,v);
+const forget=()=>['rkrcKey','rkrcCode','rkrcA','rkrcDg'].forEach(k=>{localStorage.removeItem(k);sessionStorage.removeItem(k)});
+const keepBox=()=>'<label class="ck"><input type="checkbox" id="keep" checked style="width:auto"> Rester connecté sur ce téléphone</label>';
+try{KEY=KEY||saved('rkrcKey');const c=saved('rkrcCode');if(KEY&&c.startsWith(KEY+'-'))CODE=c}catch(e){}
 let TK='',DG='';
-try{const q=new URLSearchParams(location.search);TK=q.get('a')||(q.get('k')?'':localStorage.rkrcA||'');if(TK){KEY='';CODE='';const c=localStorage.rkrcDg||'';if(c.startsWith(TK+'-'))DG=c}}catch(e){}
+try{const q=new URLSearchParams(location.search);TK=q.get('a')||(q.get('k')?'':saved('rkrcA'));if(TK){KEY='';CODE='';const c=saved('rkrcDg');if(c.startsWith(TK+'-'))DG=c}}catch(e){}
 const local=()=>{try{localStorage.rkrcCur=D.cur||''}catch(e){}};
 const fail=()=>alertBox('Non enregistré : vérifiez la connexion et les règles Firebase');
 const rnd=(n,a)=>[...crypto.getRandomValues(new Uint32Array(n))].map(v=>a[v%a.length]).join('');
@@ -62,7 +67,7 @@ let stop=null;
 const asDg=id=>({...(D.m.find(m=>m.id==id)||{id,n:'Délégué',ph:''}),r:'boss',dg:true});
 function dropDg(){const g=D.dg;if(!g)return;F.del('deleg/'+g.tk+'-'+g.pin).catch(fail);if(g.c8)F.del('access/'+g.c8).catch(()=>{})}
 function dgOut(){leave()}
-function dgCode(){const c=V('cd');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');try{localStorage.rkrcA=TK;localStorage.rkrcDg=TK+'-'+c}catch(e){}location.href=location.pathname+'?a='+TK}
+function dgCode(){const c=V('cd');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');try{remember('rkrcA',TK);remember('rkrcDg',TK+'-'+c)}catch(e){}location.href=location.pathname+'?a='+TK}
 async function bootDg(){let step=1;const stopped=e=>{me=null;loading=false;const c=(e&&e.code)||'';msg=step==1?'Connexion anonyme non activée dans Firebase (étape 1 : '+c+')':c&&step>2?'Règles Firebase non à jour (étape '+step+' : '+c+')':'Accès terminé, code incorrect ou règles Firebase non publiées (étape '+step+(c?' : '+c:'')+')';if(stop){stop();stop=null}draw()};
  try{const u=await F.anon();step=2;const g=await F.get('deleg/'+DG);if(!g)return stopped();step=3;await F.set('sessions/'+u.uid,{code:DG});step=4;const x=await F.get('club/data');if(!x)return stopped();
   const v=JSON.parse(x.json);D.m=v.m;D.t=v.t;D.dg=v.dg;F.user=u;me=asDg(g.m);D.cur=localStorage.rkrcCur||null;if(!D.t.some(y=>y.id==D.cur))D.cur=(D.t.filter(y=>!y.arc).pop()||{}).id||null;tab=D.cur?'ops':'mem';loading=false;last='';save();
@@ -74,12 +79,12 @@ window.boot=api=>{F=api;
  if(KEY&&fromLink()){loading=false;draw()}
  F.auth(async u=>{if(u&&u.isAnonymous)u=null;F.user=u;me=null;if(stop){stop();stop=null}if(u){try{const x=await F.get('club/data');if(x){const d=JSON.parse(x.json);D.m=d.m;D.t=d.t;D.dg=d.dg;last=''}else{D.m=[{id:uid(),n:u.displayName||'Président',ph:'',r:'boss'}];D.t=[]}me=D.m.find(m=>m.r=='boss');try{localStorage.rkrcBoss=1}catch(e){}D.cur=localStorage.rkrcCur||null;if(!D.t.some(y=>y.id==D.cur))D.cur=(D.t.filter(y=>!y.arc).pop()||{}).id||null;tab=D.cur?'ops':'mem';save();const s1=F.watch('club/data',v=>{if(!v||v.json==last)return;last=v.json;const n=JSON.parse(v.json);D.m=n.m;D.t=n.t;D.dg=n.dg;me=D.m.find(m=>m.r=='boss');ed=null;fresh()},()=>{}),s2=F.inbox(receive);stop=()=>{s1&&s1();s2()}}catch(e){F.user=null;msg='Ce compte n’est pas autorisé'}}loading=false;draw()})};
 const redraw=()=>{if(!document.querySelector('#pl:not(:placeholder-shown),#pa:not(:placeholder-shown),.pc:checked'))draw()};
-function goBoss(){try{['rkrcKey','rkrcCode','rkrcA','rkrcDg'].forEach(k=>localStorage.removeItem(k))}catch(e){}location.href=location.pathname}
+function goBoss(){try{forget()}catch(e){}location.href=location.pathname}
 const fromLink=()=>/[?&][ka]=/.test(location.search);
 function role(){const x=((part.raw||{}).p||[]).find(y=>y.i==part.id)||{},tr=((part.raw||{}).cs||[]).includes(part.id);
  return `<div class="box"><span class="nm">${E(part.me)}</span> <span class="q">${E(x.q||'Participant')}</span>${tr?'<span class="q">💰 Trésorier de caisse</span>':''}<br><b>Vos droits :</b><br>✅ Consulter votre rapport et le bilan du groupe<br>✅ Confirmer les paiements reçus${part.cash?'<br>✅ Saisir des dépenses<br>✅ Collecter des avances et gérer votre caisse':'<br><small>Saisie des dépenses : non autorisée</small>'}</div>`}
-function enterCode(){const c=V('cd');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');try{localStorage.rkrcKey=KEY;localStorage.rkrcCode=KEY+'-'+c}catch(e){}location.href=location.pathname+'?k='+KEY}
-function leave(){try{['rkrcKey','rkrcCode','rkrcA','rkrcDg'].forEach(k=>localStorage.removeItem(k));localStorage.rkrcSel='m'}catch(e){}location.href=location.pathname}
+function enterCode(){const c=V('cd');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');try{remember('rkrcKey',KEY);remember('rkrcCode',KEY+'-'+c)}catch(e){}location.href=location.pathname+'?k='+KEY}
+function leave(){try{forget();localStorage.rkrcSel='m'}catch(e){}location.href=location.pathname}
 async function send(){const a=cents(V('pa')),o={code:CODE,k:pm,a,d:Date.now()};
  if(!(a>0))return alertBox('Saisissez le montant');
  if(pm=='e'){o.l=V('pl').slice(0,60);o.f=picked('pc');o.by=part.id;if(!o.l||!o.f.length)return alertBox('Saisissez le libellé et cochez les bénéficiaires');await post([o])}
@@ -219,18 +224,18 @@ function sheet(t){const c=calc(t),q=i=>tt(D.m.find(m=>m.id==i)||{}),who=i=>`<b>$
  <p class="r">Le Président du club : <b>${E(boss)}</b><br>Rapport établi le ${day(Date.now())}</p>`}
 function printReport(id){const t=D.t.find(x=>x.id==id);if(!t)return;$('print').innerHTML=sheet(t);const old=document.title;document.title='RKRC - '+t.n;window.print();setTimeout(()=>document.title=old,1000)}
 let sel='';try{if(localStorage.rkrcBoss)sel='p';else if(localStorage.rkrcSel)sel=localStorage.rkrcSel}catch(e){}const BOSS='sabiraboudahr@gmail.com';
-const codeBox=()=>`<input id="cd" name="c${Date.now()}" autocomplete="off" inputmode="numeric" maxlength="9" placeholder="Votre code (8 chiffres)"><button onclick="joinCode()">Entrer</button>`;
+const codeBox=()=>`<input id="cd" name="c${Date.now()}" autocomplete="off" inputmode="numeric" maxlength="9" placeholder="Votre code (8 chiffres)">${keepBox()}<button onclick="joinCode()">Entrer</button>`;
 async function joinCode(){const c=V('cd').replace(/\s/g,'');if(/^\d{4}$/.test(c)&&KEY)return enterCode();if(/^\d{4}$/.test(c)&&TK)return dgCode();if(!/^\d{8}$/.test(c))return alertBox('Le code contient 8 chiffres');
- try{const x=await F.get('access/'+c);if(!x||!(x.ref||x.dg))throw 0;['rkrcKey','rkrcCode','rkrcA','rkrcDg'].forEach(k=>localStorage.removeItem(k));localStorage.rkrcSel='m';
-  if(x.ref){const k=x.ref.split('-')[0];localStorage.rkrcKey=k;localStorage.rkrcCode=x.ref;location.href=location.pathname+'?k='+k}else{const k=x.dg.split('-')[0];localStorage.rkrcA=k;localStorage.rkrcDg=x.dg;location.href=location.pathname+'?a='+k}}catch(e){alertBox('Code incorrect ou expiré : demandez un nouveau code au président')}}
+ try{const x=await F.get('access/'+c);if(!x||!(x.ref||x.dg))throw 0;forget();localStorage.rkrcSel='m';
+  if(x.ref){const k=x.ref.split('-')[0];remember('rkrcKey',k);remember('rkrcCode',x.ref);location.href=location.pathname+'?k='+k}else{const k=x.dg.split('-')[0];remember('rkrcA',k);remember('rkrcDg',x.dg);location.href=location.pathname+'?a='+k}}catch(e){alertBox('Code incorrect ou expiré : demandez un nouveau code au président')}}
 function welcome(note){const back='<button class="line" onclick="sel=\'\';msg=\'\';draw()">← Retour</button>';
- if(sel=='p')return `<div class="box"><h2>👑 Président</h2>${note}<input id="pw" type="password" autocomplete="current-password" placeholder="Votre code secret"><button onclick="passLogin()">Entrer</button><button class="line" onclick="passReset()">Code oublié / à créer</button><button class="line" onclick="F.login().catch(()=>alertBox('Connexion annulée : utilisez e-mail et mot de passe'))">Entrer avec Google</button>${back}</div>`;
+ if(sel=='p')return `<div class="box"><h2>👑 Président</h2>${note}<input id="pw" type="password" autocomplete="current-password" placeholder="Votre code secret">${keepBox()}<button onclick="passLogin()">Entrer</button><button class="line" onclick="passReset()">Code oublié / à créer</button><button class="line" onclick="F.login(keepOn()).catch(()=>alertBox('Connexion annulée : utilisez e-mail et mot de passe'))">Entrer avec Google</button>${back}</div>`;
  if(sel=='m')return `<div class="box"><h2>🏍️ Membre / Participant</h2>${note}${codeBox()}<small>Le code est envoyé par le président. Vous ne le saisissez qu’une fois.</small>${back}</div>`;
  return `<div class="box"><h2>Qui êtes-vous ?</h2>${note}<button onclick="sel='p';msg='';draw()">👑 Je suis le Président</button><button class="line" onclick="sel='m';msg='';draw()">🏍️ Membre / Participant</button></div>`}
-function passLogin(){const p=V('pw');if(!p)return alertBox('Saisissez votre code');F.pass(BOSS,p).catch(x=>alertBox(x&&x.code=='auth/operation-not-allowed'?'Activez « E-mail / Mot de passe » dans Firebase':'Code incorrect'))}
+function passLogin(){const p=V('pw');if(!p)return alertBox('Saisissez votre code');F.pass(BOSS,p,keepOn()).catch(x=>alertBox(x&&x.code=='auth/operation-not-allowed'?'Activez « E-mail / Mot de passe » dans Firebase':'Code incorrect'))}
 function passReset(){F.reset(BOSS).then(()=>alert('Un message vient d’être envoyé à '+BOSS+'. Ouvrez-le (voir aussi les spams), choisissez votre code (au moins 6 caractères), puis revenez ici.')).catch(()=>alertBox('Envoi impossible : vérifiez la connexion'))}
 function joinLink(){const l=V('lk'),c=V('cd'),k=(l.match(/[?&]k=([a-z0-9]+)/i)||[])[1],g=(l.match(/[?&]a=([a-z0-9]+)/i)||[])[1];if(!k&&!g)return alertBox('Collez le lien complet reçu du président');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');
- try{if(k){localStorage.rkrcKey=k;localStorage.rkrcCode=k+'-'+c}else{localStorage.rkrcA=g;localStorage.rkrcDg=g+'-'+c}}catch(x){}location.href=location.pathname+(k?'?k='+k:'?a='+g)}
+ try{if(k){remember('rkrcKey',k);remember('rkrcCode',k+'-'+c)}else{remember('rkrcA',g);remember('rkrcDg',g+'-'+c)}}catch(x){}location.href=location.pathname+(k?'?k='+k:'?a='+g)}
 let em=null;
 function mcard(x){const boss=me.r=='boss',tr=D.t.filter(t=>!t.arc&&cs(t).includes(x.id)).map(t=>E(t.n)).join(', ');
  let h=`<div style="padding:8px 0;border-bottom:1px solid rgba(201,162,75,.3)"><span class="nm">${E(x.n)}</span> <span class="q">${E(tt(x))}</span><br><small>${R[x.r]}${x.ph?' · '+E(x.ph):''}</small>${tr?`<div style="color:var(--gold);font-weight:700">💰 Trésorier de caisse : ${tr}</div>`:''}`;
@@ -264,9 +269,9 @@ draw();
 </script>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import{getAuth,GoogleAuthProvider,signInAnonymously,signInWithEmailAndPassword,sendPasswordResetEmail,signInWithPopup,signOut,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import{getAuth,GoogleAuthProvider,signInAnonymously,signInWithEmailAndPassword,sendPasswordResetEmail,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence,browserSessionPersistence}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import{getFirestore,doc,getDoc,setDoc,deleteDoc,writeBatch,collection,onSnapshot}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const app=initializeApp({apiKey:"AIzaSyAX5-iEqTS26tnI8AKbws-Q-YJT3g1X8AY",authDomain:"rkrc-a5385.firebaseapp.com",projectId:"rkrc-a5385",storageBucket:"rkrc-a5385.firebasestorage.app",messagingSenderId:"1040287915455",appId:"1:1040287915455:web:25a3361f762d39e035550a"});
 const au=getAuth(app),fs=getFirestore(app),d=p=>doc(fs,p);
-au.languageCode='fr';window.boot({pass:(e,p)=>signInWithEmailAndPassword(au,e,p),reset:e=>sendPasswordResetEmail(au,e),anon:async()=>{await au.authStateReady();return au.currentUser&&au.currentUser.isAnonymous?au.currentUser:(await signInAnonymously(au)).user},get:async p=>(await getDoc(d(p))).data(),set:(p,v)=>setDoc(d(p),v),del:p=>deleteDoc(d(p)),send:(o,k,v)=>{const b=writeBatch(fs),r=doc(collection(fs,'inbox'));b.set(r,o);b.set(doc(fs,'rooms',k,'feed',r.id),v);return b.commit()},feed:(p,ok)=>onSnapshot(collection(fs,p),q=>ok(q.docs.map(x=>({...x.data(),id:x.id}))),()=>{}),watch:(p,ok,no)=>onSnapshot(d(p),x=>ok(x.data()||null),no),inbox:ok=>onSnapshot(collection(fs,'inbox'),q=>ok(q.docs.map(x=>({...x.data(),id:x.id}))),()=>{}),login:()=>signInWithPopup(au,new GoogleAuthProvider()),logout:()=>signOut(au),auth:f=>onAuthStateChanged(au,f)});
+au.languageCode='fr';window.boot({pass:async(e,p,k)=>{await setPersistence(au,k?browserLocalPersistence:browserSessionPersistence);return signInWithEmailAndPassword(au,e,p)},reset:e=>sendPasswordResetEmail(au,e),anon:async()=>{await au.authStateReady();return au.currentUser&&au.currentUser.isAnonymous?au.currentUser:(await signInAnonymously(au)).user},get:async p=>(await getDoc(d(p))).data(),set:(p,v)=>setDoc(d(p),v),del:p=>deleteDoc(d(p)),send:(o,k,v)=>{const b=writeBatch(fs),r=doc(collection(fs,'inbox'));b.set(r,o);b.set(doc(fs,'rooms',k,'feed',r.id),v);return b.commit()},feed:(p,ok)=>onSnapshot(collection(fs,p),q=>ok(q.docs.map(x=>({...x.data(),id:x.id}))),()=>{}),watch:(p,ok,no)=>onSnapshot(d(p),x=>ok(x.data()||null),no),inbox:ok=>onSnapshot(collection(fs,'inbox'),q=>ok(q.docs.map(x=>({...x.data(),id:x.id}))),()=>{}),login:k=>{setPersistence(au,k?browserLocalPersistence:browserSessionPersistence);return signInWithPopup(au,new GoogleAuthProvider())},logout:()=>signOut(au),auth:f=>onAuthStateChanged(au,f)});
 </script></body></html>
