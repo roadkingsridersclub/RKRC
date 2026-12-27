@@ -376,9 +376,11 @@ const phKey=v=>String(v||'').replace(/\D/g,'').slice(-9);
 function joinPage(){if(loading)return '<div class="box">Chargement…</div>';
  if(joined)return '<div class="box"><h2>Inscription envoyée ✅</h2><p>Merci ! Le président du club vous enverra votre code d’accès.</p></div>';
  if(!invite)return '<div class="box"><h2>Inscriptions fermées</h2><p>Ce lien n’est plus valable. Contactez le président du club.</p></div>';
- return `<div class="box"><h2>Inscription à la sortie</h2><p style="text-align:center"><span class="nm">${E(invite.n)}</span></p><input id="jn" maxlength="30" placeholder="Prénom ou surnom *"><input id="jf" maxlength="60" placeholder="Nom complet *"><input id="jp" maxlength="20" inputmode="tel" placeholder="Numéro de téléphone *"><input id="jc" maxlength="20" placeholder="N° CIN (facultatif)"><p><small>Ces informations sont transmises au président du club pour l’organisation de la sortie.</small></p><button id="jb" onclick="join()">S’inscrire</button></div>`}
-async function join(){const v={n:V('jn').slice(0,30),full:V('jf').slice(0,60),ph:V('jp').slice(0,20),cin:V('jc').slice(0,20),at:Date.now()};
- if(!v.n||!v.full||phKey(v.ph).length<9)return alertBox('Saisissez votre nom, nom complet et numéro de téléphone');$('jb').disabled=true;
+ return `<div class="box"><h2>Inscription à la sortie</h2><p style="text-align:center"><span class="nm">${E(invite.n)}</span></p><p><small>Tous les champs sont obligatoires.</small></p><input id="jf" maxlength="60" placeholder="Nom complet"><input id="jc" maxlength="20" placeholder="N° de la carte nationale (CIN)" autocapitalize="characters"><input id="jp" maxlength="20" inputmode="tel" placeholder="Numéro de téléphone / WhatsApp"><label>Vous êtes<select id="jq" onchange="$('jo').hidden=this.value!='Membre du bureau'&&this.value!='Autre'"><option value="">— Choisir —</option><option>Membre du bureau</option><option>Adhérent</option><option>Invité</option><option>Autre</option></select></label><input id="jo" maxlength="40" placeholder="Précisez (fonction ou qualité)" hidden><p><small>Ces informations sont transmises au président du club pour l’organisation de la sortie.</small></p><button id="jb" onclick="join()">S’inscrire</button></div>`}
+async function join(){const q=$('jq').value,o=V('jo').slice(0,40),v={full:V('jf').slice(0,60),cin:V('jc').toUpperCase().slice(0,20),ph:V('jp').slice(0,20),ti:q=='Autre'||q=='Membre du bureau'?o:q,at:Date.now()};
+ v.n=v.full.split(/\s+/)[0].slice(0,30);
+ if(!v.full||!v.cin||phKey(v.ph).length<9||!q||!v.ti)return alertBox('Tous les champs sont obligatoires'+(q&&!v.ti?' : précisez votre fonction ou qualité':''));
+ if(q=='Membre du bureau')v.ti=('Bureau : '+o).slice(0,50);$('jb').disabled=true;
  try{await F.set('signup/'+JN+'/req/'+uid()+uid(),v);joined=true;draw()}catch(e){$('jb').disabled=false;alertBox('Non envoyé : inscriptions fermées ou pas de connexion')}}
 function watchInv(){const on=me&&me.r=='boss'&&!me.dg&&F&&F.user&&F.feed,want={};
  if(on)D.t.forEach(t=>{if(t.inv&&!t.arc)want[t.inv]=t});
@@ -387,7 +389,8 @@ function watchInv(){const on=me&&me.r=='boss'&&!me.dg&&F&&F.user&&F.feed,want={}
 function enrol(k,list){const t=D.t.find(y=>y.inv==k&&!y.arc);if(!t||!list.length)return;const names=[];
  list.forEach(r=>{const n=String(r.n||'').trim().slice(0,30),ph=String(r.ph||'').slice(0,20);if(!n||phKey(ph).length<9)return;
   let m=D.m.find(x=>phKey(x.ph)==phKey(ph));
-  if(!m){m={id:uid(),n,full:String(r.full||'').slice(0,60),ph,cin:String(r.cin||'').slice(0,20),r:'rider'};D.m.push(m)}
+  const full=String(r.full||'').slice(0,60),cin=String(r.cin||'').slice(0,20),ti=String(r.ti||'').slice(0,50);
+  if(!m){const taken=v=>D.m.some(x=>x.n.toLowerCase()==v.toLowerCase());let nm=n;if(taken(nm))nm=full.split(/\s+/).slice(0,2).join(' ')||n;for(let k=2;taken(nm);k++)nm=n+' '+k;m={id:uid(),n:nm,full,ph,cin,ti,r:'rider'};D.m.push(m)}else{m.full=m.full||full;m.cin=m.cin||cin;m.ti=m.ti||ti}
   if(!t.p.includes(m.id)){t.p.push(m.id);t.joined=[...(t.joined||[]),m.id];names.push(m.n)}});
  save();list.forEach(r=>F.del('signup/'+k+'/req/'+r.id).catch(()=>{}));fresh();if(names.length)alertBox('✅ Nouvelle inscription : '+names.join(', '))}
 function invBox(t){if(me.r!='boss'||me.dg||t.arc)return '';
