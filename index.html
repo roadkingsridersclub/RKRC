@@ -399,7 +399,7 @@ function copyAcc(b){const v=accNum(b.dataset.acc),no=()=>alertBox('Copie impossi
 const copyBtn=acc=>`<button type="button" class="line" data-acc="${E(acc)}" onclick="copyAcc(this)">📋 Copier le numéro de compte</button>`;
 const payInfo=(acc,a)=>`<p><b>Pour confirmer votre participation</b>${a?', versez <span class="amt">'+f(a)+'</span>':''} au compte suivant :</p><p style="white-space:pre-line;user-select:all;border:1px solid;border-radius:8px;padding:8px">${E(acc)}</p>${copyBtn(acc)}`;
 const EXTRA=[['lieu','Lieu / hôtel',120],['dates','Dates de la sortie',80],['inc','Le prix comprend (hébergement, repas…)',300],['cond','Conditions (annulation, remboursement…)',400]];
-const ASK=[['pax','jx',60,'Nom du passager, s’il vous accompagne','Passager accompagnant'],['moto','jm',28,'Immatriculation (facultatif)','Véhicule : moto ou voiture'],['urg','ju',60,'En cas d’urgence : nom et téléphone','Contact en cas d’urgence'],['col','jw',60,'Avec qui partager la chambre ?','Choix du compagnon de chambre'],['note','jt',150,'Remarque','Remarque libre']];
+const ASK=[['pax','jx',60,'Nom du passager, s’il vous accompagne','Passager accompagnant'],['moto','jm',28,'Immatriculation (facultatif)','Véhicule : moto ou voiture'],['urg','ju',60,'En cas d’urgence : nom et téléphone','Contact en cas d’urgence'],['note','jt',150,'Remarque','Remarque libre']];
 const persons=t=>t.p.length+t.p.filter(i=>((t.book||{})[i]||{}).pax).length;
 let seats=[];
 const left=()=>invite&&invite.places>0?Math.max(0,invite.places-(invite.booked||0)-seats.reduce((a,x)=>a+(x.c==2?2:1),0)):null;
