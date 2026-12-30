@@ -106,17 +106,25 @@ function dgOut(){leave()}
 function dgCode(){const c=V('cd');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');try{keepCode('rkrcLast',c);remember('rkrcA',TK);remember('rkrcDg',TK+'-'+c)}catch(e){}location.href=location.pathname+'?a='+TK}
 async function bootDg(){let step=1;const stopped=e=>{me=null;loading=false;const c=(e&&e.code)||'';msg=step==1?'Connexion anonyme non activée dans Firebase (étape 1 : '+c+')':c&&step>2?'Règles Firebase non à jour (étape '+step+' : '+c+')':'Accès terminé, code incorrect ou règles Firebase non publiées (étape '+step+(c?' : '+c:'')+')';if(stop){stop();stop=null}draw()};
  try{const u=await F.anon();step=2;const g=await F.get('deleg/'+DG);if(!g)return stopped();step=3;await F.set('sessions/'+u.uid,{code:DG});step=4;const x=await F.get('club/data');if(!x)return stopped();
-  const v=JSON.parse(x.json);D.m=v.m;D.t=v.t;D.dg=v.dg;F.user=u;me=asDg(g.m);D.cur=localStorage.rkrcCur||null;if(!D.t.some(y=>y.id==D.cur))D.cur=(D.t.filter(y=>!y.arc).pop()||{}).id||null;tab=D.cur?'ops':'mem';loading=false;last='';save();
+  const v=JSON.parse(x.json);D.m=v.m;D.t=v.t;D.dg=v.dg;F.user=u;me=asDg(g.m);ping(me.n+' (délégué)');D.cur=localStorage.rkrcCur||null;if(!D.t.some(y=>y.id==D.cur))D.cur=(D.t.filter(y=>!y.arc).pop()||{}).id||null;tab=D.cur?'ops':'mem';loading=false;last='';save();
   const s1=F.watch('club/data',y=>{if(!y||y.json==last)return;last=y.json;const n=JSON.parse(y.json);D.m=n.m;D.t=n.t;D.dg=n.dg;D.adh=n.adh;me=asDg(g.m);ed=null;fresh()},stopped),s2=F.inbox(receive),s3=F.watch('deleg/'+DG,y=>{if(!y)stopped()},stopped),tm=setInterval(()=>{if(Date.now()>g.until)stopped()},15000);
   stop=()=>{s1&&s1();s2&&s2();s3&&s3();clearInterval(tm)};draw()}catch(e){stopped(e)}}
+let VIS=[];
+let visId='',visN='';
+const visSend=()=>F.set('visits/'+visId,{n:visN,at:Date.now()});
+function ping(n){n=String(n||'').trim().slice(0,60);if(!n||!F||!F.set||visN==n)return;visN=n;visId=Date.now().toString(36)+Math.random().toString(36).slice(2,8);visSend().catch(()=>{visN=''});setInterval(()=>{if(!document.hidden&&visN==n)visSend().catch(()=>{})},12e4)}
+const online=v=>Date.now()-v.at<3e5;
+function visBadge(m){if(me.r!='boss'||me.dg||m.r=='boss')return '';const k=[m.n,m.full].filter(Boolean).map(x=>String(x).toLowerCase()),v=VIS.find(x=>k.includes(x.n.replace(' (délégué)','').toLowerCase()));return `<p style="margin:4px 0"><small>${v&&online(v)?'🟢 Dans l’application':v?'⚪ Dernière visite '+visTime(v.at):'⚪ Pas encore entré'}</small></p>`}
+const visTime=v=>{const d=new Date(v),h=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});return d.toDateString()==new Date().toDateString()?'à '+h:'le '+d.toLocaleDateString('fr-FR')+' à '+h};
+function visits(l){VIS=l.filter(v=>Date.now()-v.at<7*864e5).sort((a,b)=>b.at-a.at);l.filter(v=>Date.now()-v.at>=7*864e5).forEach(v=>F.del('visits/'+v.id).catch(()=>{}));let old=[];try{old=JSON.parse(localStorage.rkrcSeenV||'[]')}catch(e){}const nw=VIS.filter(v=>!old.includes(v.id));if(nw.length){try{localStorage.rkrcSeenV=JSON.stringify(VIS.map(v=>v.id).slice(0,300))}catch(e){}alertBox(nw.slice(0,8).map(v=>'👤 '+v.n+' est entré dans l’application '+visTime(v.at)).join('\n'))}draw()}
 window.boot=api=>{F=api;
- if(TRZ){const no=()=>{trd=null;loading=false;draw()};F.watch('access/'+TRZ,v=>{trd=v;loading=false;const j=v?JSON.stringify({...v,exp:0}):'';if(j!=trSig){trSig=j;draw()}},no);return}
+ if(TRZ){const no=()=>{trd=null;loading=false;draw()};F.watch('access/'+TRZ,v=>{trd=v;if(v)F.me().then(()=>ping(v.nm)).catch(()=>{});loading=false;const j=v?JSON.stringify({...v,exp:0}):'';if(j!=trSig){trSig=j;draw()}},no);return}
  if(SP){spStart();return}
  if(JN){F.get('signup/'+JN).then(v=>{const e=v&&v.exp;invite=v&&(e&&e.toMillis?e.toMillis():Date.parse(e))>Date.now()?v:null}).catch(()=>{invite=null}).then(()=>{loading=false;draw();recallSelf();liveSig=sigOf(invite);if(invite&&F.watch)F.watch('signup/'+JN,liveInvite,()=>{});if(invite&&F.feed)F.feed('signup/'+JN+'/seats',l=>{seats=l;showLeft()})});return}
  if(TK){if(DG)bootDg();else{loading=false;draw()}return}
- if(CODE){F.watch('access/'+CODE,v=>{part=v;loading=false;if(v&&!stopFeed)stopFeed=F.feed('rooms/'+KEY+'/feed',l=>{feed=l.sort((a,b)=>b.d-a.d);redraw()});redraw()},()=>{part=null;loading=false;draw()});return}
+ if(CODE){F.watch('access/'+CODE,v=>{part=v;if(v)ping(v.me||v.n);loading=false;if(v&&!stopFeed)stopFeed=F.feed('rooms/'+KEY+'/feed',l=>{feed=l.sort((a,b)=>b.d-a.d);redraw()});redraw()},()=>{part=null;loading=false;draw()});return}
  if(KEY&&fromLink()){loading=false;draw()}
- F.auth(async u=>{if(u&&u.isAnonymous)u=null;F.user=u;me=null;if(stop){stop();stop=null}if(u){try{const x=await F.get('club/data');if(x){const d=JSON.parse(x.json);D.m=d.m;D.t=d.t;D.dg=d.dg;D.adh=d.adh;last=''}else{D.m=[{id:uid(),n:u.displayName||'Président',ph:'',r:'boss'}];D.t=[]}me=D.m.find(m=>m.r=='boss');try{localStorage.rkrcBoss=1}catch(e){}D.cur=localStorage.rkrcCur||null;if(!D.t.some(y=>y.id==D.cur))D.cur=(D.t.filter(y=>!y.arc).pop()||{}).id||null;tab=lastTab(D.cur?'ops':'mem');save();const s1=F.watch('club/data',v=>{if(!v||v.json==last)return;last=v.json;const n=JSON.parse(v.json);D.m=n.m;D.t=n.t;D.dg=n.dg;D.adh=n.adh;me=D.m.find(m=>m.r=='boss');ed=null;fresh()},()=>{}),s2=F.inbox(receive);stop=()=>{s1&&s1();s2()}}catch(e){console.error(e);F.user=null;me=null;const c=String((e&&(e.code||e.message))||'erreur').slice(0,80).replace(/[<>&]/g,'');msg=(c.includes('permission-denied')?'Accès refusé par Firebase : vérifiez les règles':'Connexion impossible : réessayez')+' ('+c+')';if(c.includes('permission-denied'))F.logout&&F.logout();else retry=true}}loading=false;draw()})};
+ F.auth(async u=>{if(u&&u.isAnonymous)u=null;F.user=u;me=null;if(stop){stop();stop=null}if(u){try{const x=await F.get('club/data');if(x){const d=JSON.parse(x.json);D.m=d.m;D.t=d.t;D.dg=d.dg;D.adh=d.adh;last=''}else{D.m=[{id:uid(),n:u.displayName||'Président',ph:'',r:'boss'}];D.t=[]}me=D.m.find(m=>m.r=='boss');try{localStorage.rkrcBoss=1}catch(e){}D.cur=localStorage.rkrcCur||null;if(!D.t.some(y=>y.id==D.cur))D.cur=(D.t.filter(y=>!y.arc).pop()||{}).id||null;tab=lastTab(D.cur?'ops':'mem');save();const s1=F.watch('club/data',v=>{if(!v||v.json==last)return;last=v.json;const n=JSON.parse(v.json);D.m=n.m;D.t=n.t;D.dg=n.dg;D.adh=n.adh;me=D.m.find(m=>m.r=='boss');ed=null;fresh()},()=>{}),s2=F.inbox(receive),s4=F.feed('visits',visits);stop=()=>{s1&&s1();s2();s4&&s4()}}catch(e){console.error(e);F.user=null;me=null;const c=String((e&&(e.code||e.message))||'erreur').slice(0,80).replace(/[<>&]/g,'');msg=(c.includes('permission-denied')?'Accès refusé par Firebase : vérifiez les règles':'Connexion impossible : réessayez')+' ('+c+')';if(c.includes('permission-denied'))F.logout&&F.logout();else retry=true}}loading=false;draw()})};
 const redraw=()=>{if(!document.querySelector('#pl:not(:placeholder-shown),#pa:not(:placeholder-shown),.pc:checked'))draw()};
 function goBoss(){try{forget()}catch(e){}location.href=location.pathname}
 const fromLink=()=>/[?&][ka]=/.test(location.search);
@@ -610,8 +618,8 @@ async function spOpen(id,on){SPO[id]=on;if(!on)return;const p=spData.prog.find(x
 const spFail=()=>alertBox('Non enregistré : vérifiez la connexion (ou les nouvelles règles Firebase ne sont pas publiées)');
 async function spJoin(b){const ph=phKey(V('sp_ph')),id=V('sp_id').replace(/\s/g,'').toUpperCase();if(ph.length<9||!id)return alertBox('Saisissez votre téléphone et votre CIN ou N° d’adhésion');b.disabled=true;
  try{const u=await F.me(),h=await hx(SP+':'+ph+':'+id),m=await F.get('space/'+SP+'/members/'+h);if(!m){b.disabled=false;return alertBox('Membre non reconnu. Vérifiez vos informations ou contactez le président.')}
-  await F.set('space/'+SP+'/who/'+u.uid,{h,n:m.n});spMe={uid:u.uid,n:m.n};spErr='';spListen(SP);draw()}catch(e){b.disabled=false;alertBox('Connexion impossible : réessayez, ou signalez-le au président')}}
-async function spStart(){try{const u=await F.me(),w=await F.get('space/'+SP+'/who/'+u.uid);if(w&&await F.get('space/'+SP+'/members/'+w.h)){spMe={uid:u.uid,n:w.n};spListen(SP)}}catch(e){spErr='Connexion impossible pour le moment.'}loading=false;draw()}
+  await F.set('space/'+SP+'/who/'+u.uid,{h,n:m.n});spMe={uid:u.uid,n:m.n};ping(m.n);spErr='';spListen(SP);draw()}catch(e){b.disabled=false;alertBox('Connexion impossible : réessayez, ou signalez-le au président')}}
+async function spStart(){try{const u=await F.me(),w=await F.get('space/'+SP+'/who/'+u.uid);if(w&&await F.get('space/'+SP+'/members/'+w.h)){spMe={uid:u.uid,n:w.n};ping(w.n);spListen(SP)}}catch(e){spErr='Connexion impossible pour le moment.'}loading=false;draw()}
 async function spReg(p){try{await F.set('space/'+spS+'/regs/'+p+'_'+spMe.uid,{p,n:spMe.n,uid:spMe.uid,at:Date.now()});draw()}catch(e){spFail()}}
 async function spRemove(path){try{await F.del('space/'+spS+'/'+path);draw()}catch(e){alertBox('Action refusée : délai d’annulation dépassé ou connexion absente')}}
 async function spPhotos(el){const l=SPD.imgs||[];for(const file of [...el.files]){if(l.length>=6)break;try{const d=await shrink(file),id=uid()+uid();await F.set('space/'+spS+'/img/'+id,{d});spImg[id]=d;l.push(id)}catch(e){spFail();break}}SPD.imgs=l;SPO.form=true;draw()}
@@ -863,7 +871,7 @@ function oldFind(v){const q=plain(v),d=String(v).replace(/\D/g,'').replace(/^(00
  box.innerHTML=l.map(m=>{const miss=[['full','nom complet'],['cin','CIN'],['ph','numéro'],['ti','qualité']].filter(([k])=>!m[k]).map(x=>x[1]),u=inv?'https://'+location.host+location.pathname+'?j='+inv.inv:'';
   return `<div style="padding:8px 0;border-bottom:1px solid rgba(201,162,75,.3)"><span class="nm">${E(m.n)}</span> <span class="q">${E(tt(m))}</span><br>Nom complet : ${E(m.full||'—')}<br>CIN : ${E(m.cin||'—')}<br>${civLine(m)?E(civLine(m))+'<br>':''}WhatsApp : ${E(m.ph||'—')}<br><small>Sorties : ${D.t.filter(t=>t.p.includes(m.id)).map(t=>E(t.n)).join(', ')||'—'}</small>${m.r!='boss'?`<br><button class="sm line neg" onclick="if(this.dataset.ok){act('rm','${m.id}');oldFind($('oq')?$('oq').value:'')}else{this.dataset.ok=1;this.textContent='Confirmer la suppression définitive'}">🗑️ Supprimer définitivement</button>`:''}${miss.length?`<br><span class="doit">À compléter : ${miss.join(', ')}</span>`:''}<br>${oldMode=='trips'?`<button class="sm" onclick="pickOld('${m.id}')">➕ Ajouter à la nouvelle sortie</button>`:oldMode=='ops'?`<button class="sm" onclick="act('joinT','${m.id}')">➕ Ajouter à cette sortie</button>`:`<button class="sm" onclick="act('wake','${m.id}')">↩️ Réactiver</button>`}${u?link(wa(m.ph||'',`🏍️ *RKRC — ${inv.n}*\n\n${cher(m)} *${civName(m)}*,\nmerci de vous inscrire (ou de mettre à jour vos informations) par ce lien :\n${u}`),'📲 Envoyer le lien d’inscription','sm line'):'<br><small>Pour envoyer un lien, créez d’abord le lien d’inscription d’une sortie.</small>'}</div>`}).join('')||(v?'<p><small>Aucun ancien membre trouvé.</small></p>':'')}
 function mcard(x){const boss=me.r=='boss',tr=D.t.filter(t=>!t.arc&&cs(t).includes(x.id)).map(t=>E(t.n)).join(', ');
- let h=`<div style="padding:8px 0;border-bottom:1px solid rgba(201,162,75,.3)"><span class="nm">${E(x.n)}</span> <span class="q">${E(tt(x))}</span>${x.num?` <span style="color:var(--gold);font-weight:700;white-space:nowrap">N° ${E(x.num)}</span>`:boss&&x.r!='boss'?' <small>(sans N°)</small>':''}<br>${boss&&x.full&&x.full!=x.n?`<small>${E(x.full)}</small><br>`:''}<small>${R[x.r]}${x.ph?' · '+E(x.ph):''}${boss&&x.cin?' · CIN : '+E(x.cin):''}${boss&&civLine(x)?' · '+E(civLine(x)):''}${boss&&x.cot?' · Cotisation '+E(Object.keys(x.cot).sort().pop())+' ✓':''}</small>${boss&&x.num&&x.ph?link(admMsg(x.full||x.n,x.num,x.ph,x.cot?Object.keys(x.cot).sort().pop():''),'📲 Envoyer son N° d’adhésion','sm line'):''}${boss&&!me.dg&&x.ph&&x.ut?link(upMsg(x),'📝 Lien pour compléter sa fiche','sm line'):''}${boss&&x.maj?'<small class="pos" style="display:block">✅ Fiche complétée par le membre</small>':''}${tr?`<div style="color:var(--gold);font-weight:700">Trésorier de caisse : ${tr}</div>`:''}`;
+ let h=`<div style="padding:8px 0;border-bottom:1px solid rgba(201,162,75,.3)"><span class="nm">${E(x.n)}</span> <span class="q">${E(tt(x))}</span>${x.num?` <span style="color:var(--gold);font-weight:700;white-space:nowrap">N° ${E(x.num)}</span>`:boss&&x.r!='boss'?' <small>(sans N°)</small>':''}<br>${boss&&x.full&&x.full!=x.n?`<small>${E(x.full)}</small><br>`:''}<small>${R[x.r]}${x.ph?' · '+E(x.ph):''}${boss&&x.cin?' · CIN : '+E(x.cin):''}${boss&&civLine(x)?' · '+E(civLine(x)):''}${boss&&x.cot?' · Cotisation '+E(Object.keys(x.cot).sort().pop())+' ✓':''}</small>${boss&&x.num&&x.ph?link(admMsg(x.full||x.n,x.num,x.ph,x.cot?Object.keys(x.cot).sort().pop():''),'📲 Envoyer son N° d’adhésion','sm line'):''}${boss&&!me.dg&&x.ph&&x.ut?link(upMsg(x),'📝 Lien pour compléter sa fiche','sm line'):''}${visBadge(x)}${boss&&x.maj?'<small class="pos" style="display:block">✅ Fiche complétée par le membre</small>':''}${tr?`<div style="color:var(--gold);font-weight:700">Trésorier de caisse : ${tr}</div>`:''}`;
  if(!boss)return h+'</div>';
  if(!me.dg&&((x.av||[]).length||x.ban))h+=`<br><small class="neg">⚠️ ${(x.av||[]).length} sanction(s)${avNow(x)?' — ⛔ non autorisé':''}</small>`;
  if(em!=x.id)return h+`<div>${x.idk&&!me.dg?`<button class="sm line" onclick="showImg('justif/${x.idk}','Pièce introuvable')">🪪 Pièce d’identité</button>`:''}<button class="sm line" onclick="em='${x.id}';draw()">Modifier</button>${accBox(x)}</div></div>`;
@@ -1261,7 +1269,7 @@ function draw(){if(me&&me.r=='boss'&&!me.dg)try{localStorage.rkrcTab=tab}catch(e
  const allow=k=>(!me.g||k=='rep')&&(k!='doc'||me.r=='boss')&&(k!='adh'&&k!='reg'&&k!='av'&&k!='fid'&&k!='sp'&&k!='stock'&&k!='cx'||me.r=='boss'&&!me.dg),groups=GROUPS.map(([i,l,p])=>[i,l,p.filter(x=>allow(x[0]))]).filter(g=>g[2].length),cur=groups.find(g=>g[2].some(x=>x[0]==tab));
  nv.innerHTML=groups.map(g=>`<button class="${g==cur?'on':''}" aria-label="${g[1]}" onclick="go('${g[2][0][0]}')"><span class="ic" aria-hidden="true">${g[0]}</span>${g[1]}</button>`).join('');
  const subnav=cur&&cur[2].length>1?`<div class="sub">${cur[2].map(([k,l])=>`<button type="button" class="${tab==k?'':'line'}" onclick="go('${k}')">${l}</button>`).join('')}</div>`:'';
- let h=`<div class="row"><span><span class="nm">${E(me.n)}</span> <span class="q">${E(me.dg?'Responsable délégué':tt(me))}</span></span><button class="sm line" onclick="act('out')">Quitter</button></div>${me.r=='boss'&&!me.dg?`<div class="box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px" onclick="go('fid')"><span>🏆 Mes points de fidélité</span><b style="color:var(--gold);font-size:1.4em">${lyOf(D.m.find(m=>m.r=='boss')).total}</b></div>`:''}${note}${subnav}`;const t=trip(),ok=t&&(can()||t.p.includes(me.id));
+ let h=`<div class="row"><span><span class="nm">${E(me.n)}</span> <span class="q">${E(me.dg?'Responsable délégué':tt(me))}</span></span><button class="sm line" onclick="act('out')">Quitter</button></div>${me.r=='boss'&&!me.dg?`<div class="box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px" onclick="go('fid')"><span>🏆 Mes points de fidélité</span><b style="color:var(--gold);font-size:1.4em">${lyOf(D.m.find(m=>m.r=='boss')).total}</b></div>`:''}${me.r=='boss'&&!me.dg&&VIS.length?`<details class="box" style="padding:10px 14px" ${OPEN.vis?'open':''} ontoggle="OPEN.vis=this.open"><summary>👤 Dernières visites (${VIS.length})</summary>${VIS.slice(0,20).map(v=>`<div style="padding:4px 0">${online(v)?'🟢':'⚪'} <span class="nm">${E(v.n)}</span> <small>${visTime(v.at)}</small></div>`).join('')}</details>`:''}${note}${subnav}`;const t=trip(),ok=t&&(can()||t.p.includes(me.id));
  if(tab=='mem'){h+='<h2>Membres</h2>'+blBox()+nmBox();if(me.r=='boss')h+=`<div class="box">${civSel('ncv')}${nameBox('n','')}<div id="sug"></div><input id="ph" type="tel" autocomplete="tel" placeholder="WhatsApp (06…)" oninput="byPhone(this.value)">${pickBtn('ph','n')}<input id="cin" placeholder="N° CIN (carte nationale)" autocomplete="off" autocapitalize="characters" oninput="byCin(this.value)"><input id="num" maxlength="20" placeholder="N° d’adhésion (adhérent)" autocapitalize="characters"><label>Date de naissance</label>${dobBox('yob')}<input id="pob" list="villes" maxlength="40" placeholder="Lieu de naissance">${vehBox('veh')}<input id="lic" maxlength="20" placeholder="N° du permis de conduire" autocapitalize="characters"><label>Groupe sanguin<select id="bld">${bloodOpts('')}</select></label><select id="r" aria-label="Rôle"><option value="rider">Accès : consultation</option><option value="cash">Accès : saisie des comptes</option></select><label>Qualité<select id="ti">${topts('Adhérent')}</select></label><input id="tio" placeholder="Si « Autre », précisez la qualité"><button onclick="act('member')">Ajouter le membre</button><label>Ou importer des contacts (fichier .vcf)<input type="file" accept=".vcf,text/vcard" onchange="vcf(this)"></label></div>`;if(me.r=='boss'&&!me.dg)h+=dgBox();if(me.r=='boss'&&!me.dg)h+=`<details class="box"><summary>Sauvegarde et restauration</summary><button onclick="backup()">Sauvegarder les données</button><small>Gardez ce fichier pour vous : il contient les téléphones et les codes.</small><label>Restaurer depuis un fichier de sauvegarde<input type="file" accept=".json,application/json,text/plain" onchange="restore(this)"></label><input id="js" placeholder="Ou collez ici le texte copié"><button class="line" onclick="act('imp')">Restaurer depuis le texte</button></details>`;if(me.r=='boss')h+=`<div class="box"><b>Trésorier de caisse</b>${D.t.length?`<select aria-label="Sortie" onchange="D.cur=this.value;save();draw()"><option value="">— Choisir la sortie —</option>${D.t.map(x=>`<option value="${x.id}" ${x.id==D.cur?'selected':''}>${E(x.n)}</option>`).join('')}</select>${t?`<div onchange="act('box')">${t.p.map(i=>`<label class="ck"><input type="checkbox" class="cc" value="${i}" ${cs(t).includes(i)?'checked':''} style="width:auto"> ${E(raw(i))}</label>`).join('')}</div><button class="line" onclick="all_('cc');act('box')">Tous les participants / aucun</button><button onclick="act('box');alertBox('Trésorier enregistré ✅')">Enregistrer le trésorier</button><p class="pos">${cs(t).length?'Trésorier actuel : '+cs(t).map(name).join(', '):'Aucun trésorier désigné'}</p>`:''}`:'<p><small>Créez d’abord une sortie dans la page « Sorties ».</small></p>'}</div>`;if(t&&me.r=='boss'){h+=`<h2>${E(t.n)}</h2>`;if(me.r=='boss')h+=`<div class="box"><b>Envoyer l’application et le code</b><br><small>Codes valables jusqu’au ${until(t)}</small>${t.p.map(i=>{const x=D.m.find(m=>m.id==i)||{},c=(t.pc||{})[i];return c&&t.key?link(wa(x.ph||'',`🏍️ *ROAD KINGS RIDERS CLUB*\n\nBonjour *${civName(x)}*,\nvoici l'application RKRC pour « *${t.n}* ».\n\n🔗 https://${location.host+location.pathname}\n🔑 Votre code : *${show8(c)}*\n\nChoisissez « Espace Membres » puis saisissez ce code (une seule fois).\n\n🔒 *Ce code est strictement personnel.*\nMerci de ne le partager avec personne : il donne accès à votre compte.\nRide safe 🤝\n\n📲 *Installer l'application*\niPhone : ouvrez dans Safari, Partager, « Sur l'écran d'accueil ».\nAndroid : ouvrez dans Chrome, menu, « Ajouter à l'écran d'accueil ».`),'Envoyer','line csend').replace(/^/,`<div class="crow"><div class="cwho"><b>${E(x.n)}</b><span>${show8(c)}</span></div>`)+`<button class="cbtn" title="Changer le code" aria-label="Changer le code de ${E(x.n)}" onclick="askCode('${i}')">↻</button></div>`:''}).join('')}<p><small>↻ : changer le code d’une personne (confirmation demandée)</small></p><button class="line neg" style="border-color:currentColor" onclick="askCode()">⚠️ Changer TOUS les codes (30 jours)</button></div>`;if(me.r=='boss')h+=`<details class="box"><summary>Modifier la sortie</summary><input id="en" aria-label="Nom de la sortie" value="${E(t.n)}"><div>Participants :<br>${D.m.filter(m=>!isOff(m)||t.p.includes(m.id)).map(m=>`<label class="ck"><input type="checkbox" class="ep" value="${m.id}" ${t.p.includes(m.id)?'checked':''} style="width:auto"> ${E(m.n)}</label>`).join('')}</div><button onclick="act('edit')">Enregistrer les modifications</button>${me.dg?'':`<button class="line neg" onclick="if(this.dataset.ok)act('drop');else{this.dataset.ok=1;this.textContent='Confirmer : supprimer la sortie et toutes ses opérations'}">Supprimer la sortie</button><button class="line neg" onclick="if(this.dataset.ok)act('zero');else{this.dataset.ok=1;this.textContent='Confirmer : effacer toutes les opérations'}">Remettre les dépenses à zéro</button>`}</details>`;if(!t.arc&&!me.dg)h+=closeBtn()}h+=weakBox()+oldBox('mem')+`<div class="box">${D.m.filter(x=>!isOff(x)).map(x=>mcard(x)).join('')}</div>`}
  else if(tab=='av'){h+='<h2>Avertissements</h2>'+avBox()}
  else if(tab=='fid'){h+='<h2>Points de fidélité</h2>'+fidBox()}
@@ -1284,6 +1292,382 @@ function draw(){if(me&&me.r=='boss'&&!me.dg)try{localStorage.rkrcTab=tab}catch(e
   <div class="box"><b>Qui paie qui</b>${c.T.map(([x,y,v])=>`<div class="row"><span><span class="doit">${badge(x)}</span><br>paie à <span class="recu">${badge(y)}</span></span><span class="big amt">${f(v)}${me.r=='boss'?`<br><button class="sm" onclick="if(this.dataset.ok)act('paid','${x}|${y}|${v}');else{this.dataset.ok=1;this.textContent='Confirmer ?'}">Marquer comme payé</button>`:''}</span></div>`).join('')||'<p class="recu">✅ Tout est soldé.</p>'}</div>`+(t.arc?wordBox(t):'')+(mg&&t.x.length?mg.treas():'')+(mg&&t.x.length?link('https://wa.me/?text='+encodeURIComponent(mg.group),'Message de courtoisie au groupe','line'):'')+link('https://wa.me/?text='+encodeURIComponent(txt),'Envoyer le bilan au groupe WhatsApp')+`<div class="box"><b>Rapport individuel</b><select aria-label="Participant" onchange="who=this.value;draw()">${opts(t.p,who)}</select>${t.p.includes(who)?`<div>${fmt(mine(t,who))}</div>`+link(wa((D.m.find(x=>x.id==who)||{}).ph||'',mine(t,who).replace('\n'+raw(who)+'\n','\n'+civName(D.m.find(x=>x.id==who)||{full:fullOf(who)})+'\n')),'Envoyer à '+E(raw(who))+' par WhatsApp'):''}</div>`}
  a.innerHTML=h}
 draw();
+</script>
+<script id="i18n">
+(function(){
+const D=`Dépenses|المصاريف|Expenses
+Dernières visites|آخر الزيارات|Latest visits
+Dans l'application|داخل للتطبيق|In the app
+Pas encore entré|مازال ما دخلش|Not yet signed in
+Annuel|السنوي|Yearly
+Retrouver un ancien membre|البحث على عضو قديم|Find a former member
+Nom, WhatsApp, CIN ou N° d'adhésion|الاسم، واتساب، البطاقة أو رقم الانخراط|Name, WhatsApp, ID or membership no.
+Inscription des membres du bureau|تسجيل أعضاء المكتب|Board members registration
+Coller le numéro copié|لصق الرقم المنسوخ|Paste copied number
+Cotisations encaissées|واجبات الانخراط المحصلة|Fees collected
+Ventes boutique encaissées|مبيعات المتجر المحصلة|Shop sales collected
+Autres recettes|مداخيل أخرى|Other income
+Achats boutique|مشتريات المتجر|Shop purchases
+Autres dépenses payées|مصاريف أخرى مؤداة|Other expenses paid
+Compte final de chaque membre|الحساب النهائي لكل عضو|Final account per member
+Tous les comptes sont soldés.|كل الحسابات مصفاة.|All accounts are settled.
+Écrivez le nom de famille (ex. : ALAOUI)|كتبو النسب (مثلا: ALAOUI)|Write the last name (e.g. ALAOUI)
+Écrivez le prénom (ex. : Karim)|كتبو الاسم (مثلا: Karim)|Write the first name (e.g. Karim)
+Ex. : AB123456|مثلا: AB123456|E.g. AB123456
+Bilan|الحصيلة|Summary
+Caisse|الصندوق|Treasury
+Sorties|الخرجات|Trips
+Membres|الأعضاء|Members
+Documents|الوثائق|Documents
+Boutique|المتجر|Shop
+Journal|سجل العمليات|Journal
+Liste|اللائحة|List
+Adhésions|الانخراطات|Memberships
+Fidélité|الوفاء|Loyalty
+Sanctions|العقوبات|Penalties
+Programme|البرنامج|Programme
+Situation|الوضعية|Status
+Rapports|التقارير|Reports
+Archives|الأرشيف|Archive
+Inscriptions|التسجيلات|Registrations
+Accueil|الرئيسية|Home
+Quitter|خروج|Log out
+Président|الرئيس|President
+Vice-président|نائب الرئيس|Vice-president
+Trésorier|أمين المال|Treasurer
+Conseiller|مستشار|Advisor
+Secrétaire|الكاتب|Secretary
+Adhérent|منخرط|Member
+Invité|ضيف|Guest
+Invité d'honneur|ضيف شرف|Guest of honour
+Membre du bureau|عضو المكتب|Board member
+Autre|آخر|Other
+Mes points de fidélité|نقط الوفاء ديالي|My loyalty points
+Responsable délégué|المسؤول المفوض|Delegate manager
+Trésorier de caisse|أمين صندوق الخرجة|Trip treasurer
+Se connecter|تسجيل الدخول|Sign in
+Retour|رجوع|Back
+Espace Président|فضاء الرئيس|President area
+Espace Membres|فضاء الأعضاء|Members area
+Code oublié ou à créer|نسيتم الرمز أو تريدون إنشاءه|Forgot or create a code
+Se connecter avec Google|الدخول بحساب Google|Sign in with Google
+Connexion|الدخول|Login
+Gestion des dépenses du club|تدبير مصاريف النادي|Club expense management
+Veuillez choisir votre espace|اختاروا فضاءكم|Please choose your area
+Chargement|جاري التحميل|Loading
+Enregistrer|تسجيل|Save
+Annuler|إلغاء|Cancel
+Modifier|تعديل|Edit
+Supprimer|حذف|Delete
+Retirer|إزالة|Remove
+Ajouter|إضافة|Add
+Envoyer|إرسال|Send
+Envoyé|تم الإرسال|Sent
+Corriger|تصحيح|Correct
+Valider|تأكيد|Approve
+Refuser|رفض|Reject
+Autoriser|سماح|Allow
+Fermer la page|إغلاق الصفحة|Close page
+Entrer|دخول|Enter
+Choisir|اختاروا|Choose
+Aucun|لا شيء|None
+Aucune|لا شيء|None
+Oui|نعم|Yes
+Non|لا|No
+Nom|النسب|Last name
+Prénom|الاسم الشخصي|First name
+Nom complet|الاسم الكامل|Full name
+Civilité|اللقب|Title
+Civilité (pour les messages)|اللقب (للرسائل)|Title (for messages)
+Téléphone|الهاتف|Phone
+Numéro de téléphone / WhatsApp|رقم الهاتف / واتساب|Phone / WhatsApp number
+Votre numéro de téléphone|رقم هاتفكم|Your phone number
+N° de la carte nationale (CIN)|رقم البطاقة الوطنية|National ID number (CIN)
+CIN|البطاقة الوطنية|ID card
+N° adhésion|رقم الانخراط|Membership no.
+Votre N° d'adhésion|رقم انخراطكم|Your membership number
+Votre N° de CIN ou N° d'adhésion|رقم البطاقة أو رقم الانخراط|Your ID or membership number
+Date de naissance|تاريخ الازدياد|Date of birth
+Lieu de naissance|مكان الازدياد|Place of birth
+Ville|المدينة|City
+Véhicule|المركبة|Vehicle
+Moto ou voiture|دراجة أو سيارة|Motorbike or car
+Moto|دراجة نارية|Motorbike
+Voiture|سيارة|Car
+Type (marque et modèle)|النوع (الماركة والطراز)|Type (make and model)
+Immatriculation|رقم التسجيل|Plate number
+Permis|رخصة السياقة|Driving licence
+Groupe sanguin|فصيلة الدم|Blood group
+Urgence|للاتصال عند الطوارئ|Emergency contact
+Remarque|ملاحظة|Note
+Passager|مرافق|Passenger
+Chambre avec|الغرفة مع|Room with
+Vous êtes|أنتم|You are
+Précisez (fonction ou qualité) — obligatoire|حددوا الصفة (إجباري)|Specify your role (required)
+Fonction|المهمة|Role
+Les champs marqués|الخانات المعلمة بـ|Fields marked
+sont obligatoires. Si vous vous êtes déjà inscrit(e) avec ce téléphone, vos informations sont reprises automatiquement.|إجبارية. إلا سبق ليكم تسجلتو بهذا الهاتف، معلوماتكم كتتعمر تلقائيا.|are required. If you registered before with this phone, your details are filled in automatically.
+Inscription à la sortie|التسجيل في الخرجة|Trip registration
+Inscription|التسجيل|Registration
+Inscription envoyée|تم إرسال التسجيل|Registration sent
+Merci ! Le président du club vous enverra votre code d'accès.|شكرا! رئيس النادي غادي يرسل ليكم رمز الدخول.|Thank you! The club president will send you your access code.
+Inscriptions fermées|التسجيل مغلق|Registration closed
+Ce lien n'est plus valable. Contactez le président du club.|هذا الرابط ما بقاش صالح. اتصلوا برئيس النادي.|This link is no longer valid. Contact the club president.
+Vous n'êtes pas encore adhérent ?|مازال ما منخرطينش؟|Not a member yet?
+Demander mon adhésion|طلب الانخراط|Request membership
+Continuer comme invité (une seule participation)|المتابعة كضيف (مشاركة وحدة)|Continue as guest (one time only)
+Vous continuez comme invité|غادي تكملو كضيف|Continuing as guest
+S'inscrire|تسجيل|Register
+Je m'inscris|كنتسجل|Sign me up
+Annuler mon inscription|إلغاء تسجيلي|Cancel my registration
+Conditions de participation|شروط المشاركة|Participation conditions
+J'accepte les conditions|أوافق على الشروط|I accept the conditions
+Réservation et type d'hébergement|الحجز ونوع المبيت|Booking and lodging type
+Accompagnants (passager ou autres)|المرافقون|Companions
+Le prix est par personne.|الثمن للشخص الواحد.|Price is per person.
+Sans hébergement|بدون مبيت|No lodging
+Ma fiche membre|بطاقتي|My member form
+Envoyer mes informations|إرسال معلوماتي|Send my details
+Compléter mes informations|إكمال معلوماتي|Complete my details
+Lien pour compléter sa fiche|رابط لإكمال البطاقة|Link to complete the form
+Fiche complétée par le membre|العضو عمر بطاقتو|Completed by the member
+Noms courts : initiale du Nom + Prénom|الأسماء المختصرة: حرف النسب + الاسم|Short names: last initial + first name
+Un nom est à l'envers ? Touchez ⇄.|شي اسم مقلوب؟ ضغطو ⇄.|A name is reversed? Tap ⇄.
+Participants|المشاركون|Participants
+Participant|المشارك|Participant
+Participation|المشاركة|Participation
+Chercher : premières lettres du nom|البحث: الحروف الأولى من الاسم|Search: first letters of name
+Tout cocher / décocher|تحديد / إلغاء الكل|Select / clear all
+Aucun résultat.|لا توجد نتيجة.|No results.
+Précisez la recherche.|دققوا البحث.|Refine your search.
+Nom de la sortie|اسم الخرجة|Trip name
+Nom de la sortie (ex. Ifrane)|اسم الخرجة (مثلا إفران)|Trip name (e.g. Ifrane)
+Type d'activité|نوع النشاط|Activity type
+Sortie|خرجة|Trip
+Invitation|عراضة|Invitation
+Action caritative|عمل خيري|Charity
+Manifestation|تظاهرة|Event
+Repas|وجبة|Meal
+Réunion|اجتماع|Meeting
+Fête|حفل|Party
+Points de participation|نقط المشاركة|Attendance points
+Points retirés en cas d'absence|النقط المخصومة عند الغياب|Points removed if absent
+Créer la sortie|إنشاء الخرجة|Create trip
+Modifier la sortie|تعديل الخرجة|Edit trip
+Enregistrer les modifications|تسجيل التعديلات|Save changes
+Prix, dates et inscriptions|الثمن والتواريخ والتسجيل|Price, dates and registration
+Lien d'inscription|رابط التسجيل|Registration link
+Inscription seulement, sans dépenses.|تسجيل فقط، بلا مصاريف.|Registration only, no expenses.
+Inscrits|المسجلون|Registered
+Personne pour le moment.|حتى واحد دابا.|No one yet.
+Nombre de places (vide = sans limite)|عدد الأماكن (خاوي = بلا حد)|Seats (empty = unlimited)
+Date de départ|تاريخ الانطلاق|Departure date
+Date de retour|تاريخ الرجوع|Return date
+Heure de rassemblement|ساعة التجمع|Meeting time
+Heure de départ|ساعة الانطلاق|Departure time
+Point de rassemblement et de départ|مكان التجمع والانطلاق|Meeting point
+Lieu / destination|الوجهة|Destination
+Destination|الوجهة|Destination
+Lieu|المكان|Place
+Dates|التواريخ|Dates
+Durée|المدة|Duration
+Prix|الثمن|Price
+Places|الأماكن|Seats
+Dernier jour|آخر أجل|Deadline
+Compte|الحساب|Account
+Prix comprend|الثمن يشمل|Price includes
+Conditions|الشروط|Conditions
+Reçu obligatoire|الوصل إجباري|Receipt required
+Contrôle adhésion|مراقبة الانخراط|Membership check
+Nuits|الليالي|Nights
+Dépense|مصروف|Expense
+Avance / collecte|تسبيق / تحصيل|Advance / collection
+Infraction|مخالفة|Violation
+Libellé : repas, carburant, nuitée|البيان: أكل، وقود، مبيت|Label: meal, fuel, night
+Montant en DH (ex. 35*4 ou 120+45)|المبلغ بالدرهم (مثلا 35*4)|Amount in DH (e.g. 35*4)
+Contrevenant|المخالف|Offender
+Montant de l'amende (ex. 20+30)|مبلغ الغرامة|Fine amount
+Nature de l'infraction : retard, dépassement…|نوع المخالفة: تأخر، تجاوز…|Violation type: lateness, overtaking…
+Encaissée maintenant par|استلمها الآن|Collected now by
+À payer plus tard|يؤدى لاحقا|To pay later
+L'amende est partagée entre les autres participants.|الغرامة كتقسم على باقي المشاركين.|The fine is shared among the others.
+Enregistrer l'infraction|تسجيل المخالفة|Save violation
+Total de la sortie|مجموع الخرجة|Trip total
+Total des dépenses de la sortie|مجموع مصاريف الخرجة|Total trip expenses
+Total des dépenses|مجموع المصاريف|Total expenses
+Votre part|حصتكم|Your share
+Solde restant|الباقي|Remaining balance
+Infractions|المخالفات|Violations
+Avances et remboursements|التسبيقات والإرجاعات|Advances and refunds
+Règlements restants|الأداءات الباقية|Remaining settlements
+Télécharger en PDF|تحميل PDF|Download PDF
+Voir le bilan|عرض الحصيلة|View summary
+Rouvrir la sortie|إعادة فتح الخرجة|Reopen trip
+Archiver|أرشفة|Archive
+Clôturer la sortie et l'archiver|إغلاق الخرجة وأرشفتها|Close and archive trip
+Paiements à recevoir|مبالغ للتحصيل|Payments to receive
+Sommes à remettre|مبالغ للتسليم|Sums to hand over
+A payé|خلص|Paid
+Versement|دفعة|Payment
+Argent payé ou reçu|فلوس تأدات أو توصلنا بها|Money paid or received
+Qui a payé ?|شكون خلص؟|Who paid?
+Qui a reçu ?|شكون استلم؟|Who received?
+Qui a reçu l'argent ?|شكون استلم الفلوس؟|Who received the money?
+Qui a pris l'article ?|شكون خدا الشيء؟|Who took the item?
+Qui a reçu le cadeau ?|شكون خدا الهدية؟|Who got the gift?
+Qui a reçu l'argent ? (si payé)|شكون استلم الفلوس؟ (إلا تأدات)|Who received the money? (if paid)
+Caisse du club|صندوق النادي|Club treasury
+La caisse|الصندوق|The treasury
+Personne hors du club|شخص من خارج النادي|Someone outside the club
+Nom de la personne hors du club|اسم الشخص من خارج النادي|Name of outsider
+Écrivez le nom|كتبو الاسم|Write the name
+Prix d'UNE pièce (DH) ?|ثمن قطعة وحدة (درهم)؟|Price of ONE piece (DH)?
+Montant (DH) ?|المبلغ (درهم)؟|Amount (DH)?
+Montant (DH)|المبلغ (درهم)|Amount (DH)
+Article du club ?|شيء من ممتلكات النادي؟|Club item?
+Non, autre chose (repas, local…)|لا، حاجة أخرى (أكل، مقر…)|No, something else
+Nouvel article|شيء جديد|New item
+en stock|في المخزون|in stock
+Combien de pièces ?|شحال من قطعة؟|How many pieces?
+Comment ?|كيفاش؟|How?
+Payé|مؤدى|Paid
+À crédit ou en plusieurs fois|بالكريدي أو بالدفعات|On credit / instalments
+Cadeau (offert)|هدية|Gift
+Payé maintenant (DH), vide si rien|المؤدى دابا (خاوي إلا والو)|Paid now (empty if none)
+Pour quoi ? / Nom de l'article|علاش؟ / اسم الشيء|What for? / Item name
+Autres cas (date, nom…)|حالات أخرى (تاريخ، اسم…)|Other cases (date, name…)
+Autres cas|حالات أخرى|Other cases
+Date, si ce n'est pas aujourd'hui|التاريخ، إلا ماشي اليوم|Date, if not today
+Date|التاريخ|Date
+Motif (facultatif)|السبب (اختياري)|Reason (optional)
+Motif|السبب|Reason
+Rembourser un membre|إرجاع الفلوس لعضو|Refund a member
+Enregistrer le remboursement|تسجيل الإرجاع|Save refund
+Le club ne doit rien à personne.|النادي ما عليه والو لحتى واحد.|The club owes no one.
+Autres opérations (rarement utiles)|عمليات أخرى (نادرة)|Other operations
+Un membre paie pour un autre|عضو كيخلص على عضو آخر|A member pays for another
+Pour qui ?|على من؟|For whom?
+Situation par personne|وضعية كل شخص|Balance per person
+Situation des membres|وضعية الأعضاء|Member balances
+Doit au club|عليه للنادي|Owes the club
+Les membres doivent au club|ما على الأعضاء للنادي|Members owe the club
+Le club doit aux membres|ما على النادي للأعضاء|Club owes members
+Solde de la caisse|رصيد الصندوق|Treasury balance
+Résumé|ملخص|Summary
+Le club vous doit|النادي خاصو يعطيكم|The club owes you
+Vous devez au club|عليكم للنادي|You owe the club
+Avancé au club|سبقتو للنادي|Advanced to the club
+Remboursé|المسترجع|Refunded
+Déjà remboursé|المسترجع سابقا|Already refunded
+Reste à lui rembourser|الباقي ليه|Still to refund
+Avancé|المسبق|Advanced
+Reste|الباقي|Left
+Rembourser|إرجاع|Refund
+Déduire|خصم|Deduct
+Journal des opérations|سجل العمليات|Operations journal
+Sélectionner pour supprimer|اختيار للحذف|Select to delete
+Tout sélectionner|تحديد الكل|Select all
+Supprimer la sélection|حذف المحدد|Delete selected
+Suppression définitive.|حذف نهائي.|Permanent deletion.
+Télécharger (Excel)|تحميل (Excel)|Download (Excel)
+Voir un membre ou la caisse|عرض عضو أو الصندوق|View a member or the treasury
+Tout le monde|الجميع|Everyone
+Afficher|عرض|Show
+Toutes les opérations|كل العمليات|All operations
+Les dépenses|المصاريف|Expenses
+Les recettes (argent reçu)|المداخيل|Income
+Reçu de chacun|المستلم من كل واحد|Received from each
+Aucune opération|لا توجد عمليات|No operations
+Aucune opération.|لا توجد عمليات.|No operations.
+Historique|التاريخ السابق|History
+Année|السنة|Year
+à jour|مؤدى|up to date
+Non à jour|غير مؤدى|Not up to date
+À jour|مؤدى|Up to date
+Tous|الكل|All
+Non payés|لم يؤدوا|Unpaid
+Pour|لسنة|For
+pas encore activé|مازال ما مفعلاش|not yet active
+Exempté (0 DH)|معفى|Exempt
+Montant payé (DH), 0 si exempté|المبلغ المؤدى، 0 إلا معفى|Amount paid, 0 if exempt
+Cotisation|واجب الانخراط|Fee
+Mes cotisations|واجباتي|My fees
+Mes opérations|عملياتي|My operations
+Mes déclarations|تصريحاتي|My declarations
+Mes articles (tenue, équipements)|أغراضي (اللباس والمعدات)|My items
+Bienvenue|مرحبا|Welcome
+Inventaire du club|جرد ممتلكات النادي|Club inventory
+État des articles|حالة الأغراض|Items status
+Article|الشيء|Item
+Article (précisez la taille)|الشيء (حددو المقاس)|Item (give size)
+Quantité|الكمية|Quantity
+Quantité achetée|الكمية المشتراة|Quantity bought
+Prix de vente (DH)|ثمن البيع|Sale price (DH)
+Prix d'achat par pièce (DH)|ثمن شراء القطعة|Purchase price per piece
+Ajouter l'article|إضافة|Add item
+Supprimer l'article|حذف الشيء|Delete item
+Changer le prix|تغيير الثمن|Change price
+Tout payé|مؤدى كاملا|Fully paid
+En partie|جزئيا|Partly
+Pas encore|مازال|Not yet
+Offert|هدية|Offered
+Paiement|الأداء|Payment
+non payé|غير مؤدى|unpaid
+encaissé|المحصل|collected
+Remises et ventes|التسليمات والمبيعات|Handovers and sales
+Recettes encaissées|المداخيل المحصلة|Collected income
+À encaisser|للتحصيل|To collect
+Achats|المشتريات|Purchases
+Vente|بيع|Sale
+Achat|شراء|Purchase
+Détail des opérations|تفاصيل العمليات|Operation details
+Membre|العضو|Member
+Membre du club|عضو النادي|Club member
+Ajouter au bureau|إضافة للمكتب|Add to board
+Retirer du bureau|إزالة من المكتب|Remove from board
+Liens personnels des membres|الروابط الشخصية للأعضاء|Members' personal links
+Créer son lien|إنشاء رابطه|Create link
+Déclarations à valider|تصريحات للتأكيد|Declarations to approve
+Déclarer une opération|التصريح بعملية|Declare an operation
+Personne|الشخص|Person
+Programme de l'année|برنامج السنة|Year programme
+Réservé aux membres du club.|خاص بأعضاء النادي.|Members only.
+Réservé au président.|خاص بالرئيس.|President only.
+Points|النقط|Points
+Points de fidélité|نقط الوفاء|Loyalty points
+Classement de fidélité|ترتيب الوفاء|Loyalty ranking
+Barème des points|سلم النقط|Points scale
+Avertissement|إنذار|Warning
+Nouvel avertissement|إنذار جديد|New warning
+Aucun avertissement.|لا يوجد إنذار.|No warnings.
+Explication des faits|شرح الوقائع|What happened
+Sortie concernée|الخرجة المعنية|Related trip
+Points retirés|النقط المخصومة|Points removed
+Télécharger en Word (modifiable)|تحميل Word (قابل للتعديل)|Download Word (editable)
+Envoyer la liste par WhatsApp|إرسال اللائحة عبر واتساب|Send list by WhatsApp
+Documents officiels|الوثائق الرسمية|Official documents`;
+let L='fr';try{L=localStorage.rkrcLang||'fr'}catch(e){}
+const norm=s=>s.replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim(),split=s=>{const m=s.match(/^([^A-Za-zÀ-ÿ«]*)([\s\S]*?)([\s:?!.…*,;·—–\-]*)$/);return[m[1],m[2],m[3]]},M=new Map();
+for(const l of D.split('\n')){const [f,a,e]=l.split('|');M.set(split(norm(f))[1].toLowerCase(),String((L=='ar'?a:e)||'').replace(/[\s:?!.…*,;]+$/,''))}
+function tx(s,d){const n=norm(s);if(!n)return null;let [p,c,q]=split(n);if(!c)return null;
+ const fix=x=>{if(L=='ar')x=x.replace(/\?/g,'؟');return x};
+ let v=M.get(c.toLowerCase());
+ if(v!==undefined)return p+v+fix(q)
+ if(d>2)return null;
+ for(const sep of [' : ',' — ',' · ']){if(c.includes(sep)){let hit=false;const r=c.split(sep).map(x=>{const y=tx(x,d+1);if(y!==null){hit=true;return y}return x});if(hit)return p+r.join(sep)+fix(q)}}
+ const m=c.match(/^(.+?)(\s*(?:\(.*|\d.*))$/);if(m){const y=tx(m[1],d+1);if(y!==null){const z=tx(m[2],d+1);return p+y+(z!==null?' '+z:m[2])+fix(q)}}
+ return null}
+window.rkrcTr=s=>L=='fr'?s:String(s).split('\n').map(x=>tx(x,0)??x).join('\n');
+function node(t){if(t.nodeValue===t._tr)return;const el=t.parentElement;if(!el||el.closest('script,style,textarea,.nm,#rkrcLang,[contenteditable]'))return;const v=tx(t.nodeValue,0);if(v===null)return;const s=t.nodeValue;t._tr=(/^\s/.test(s)?' ':'')+v+(/\s$/.test(s)?' ':'');t.nodeValue=t._tr}
+function walk(r){if(r.nodeType==3)return node(r);if(r.nodeType!=1)return;const els=[r,...r.querySelectorAll('*')];for(const el of els){if(el.tagName=='OPTION'&&!el.hasAttribute('value'))el.setAttribute('value',el.value);for(const a of ['placeholder','aria-label','title']){const x=el.getAttribute(a);if(x){const v=tx(x,0);if(v!==null&&v!==x)el.setAttribute(a,v)}}}const w=document.createTreeWalker(r,4);let n;while(n=w.nextNode())node(n)}
+function start(){const s=document.createElement('select');s.id='rkrcLang';s.setAttribute('aria-label','Langue');s.innerHTML='<option value="fr">🌐 Français</option><option value="ar">🌐 العربية</option><option value="en">🌐 English</option>';s.value=L;
+ s.style.cssText='display:block;width:auto;margin:6px 10px;margin-inline-start:auto;padding:6px 10px;font-size:14px';
+ s.onchange=()=>{try{localStorage.rkrcLang=s.value}catch(e){}location.reload()};document.body.prepend(s);
+ if(L=='fr')return;document.documentElement.lang=L;if(L=='ar')document.documentElement.dir='rtl';
+ walk(document.body);new MutationObserver(l=>{for(const m of l){if(m.type=='characterData')node(m.target);else m.addedNodes.forEach(walk)}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+ const c=window.confirm.bind(window);window.confirm=m=>c(window.rkrcTr(m))}
+document.body?start():addEventListener('DOMContentLoaded',start);
+})();
 </script>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
