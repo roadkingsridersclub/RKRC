@@ -352,13 +352,13 @@ const A={
   const linked=cxList().some(e=>e.src==old);if(w=='caisse'||!w&&had)to.cotw={...to.cotw,[y]:1};else if(to.cotw)delete to.cotw[y];
   if(linked||w&&w!='caisse'){const ch=to!=m||amt!=was;cxMove(old,key);jrLink(key,key,w,amt,'Cotisation '+y+' ('+(to.full||to.n)+')',ch||!linked)}return}
   const it=stList().find(x=>x.id==a);if(!it)return;const q=Number(V('jq_'+id));if(!(Number.isInteger(q)&&q>0))return 'Quantité non valide';
-  const line=(t=='i'?it.in:it.out).find(x=>x.id==b);if(!line)return;const sum=l=>l.reduce((n,x)=>n+(x==line?q:x.q),0);if(sum(it.in||[])<sum(it.out||[]))return 'Stock insuffisant pour cette quantité';
+  const line=(t=='i'?it.in:it.out).find(x=>x.id==b);if(!line)return;const sum=l=>l.reduce((n,x)=>n+(x==line?q:x.q),0);if(sum(it.in||[])+(it.adj||[]).reduce((n,x)=>n+x.q,0)<sum(it.out||[]))return 'Stock insuffisant pour cette quantité';
   if(t=='i'){line.q=q;line.c=amt;return}
   const m=D.m.find(x=>x.id==V('jm_'+id));
   if(line.rx){const e=cxList().find(x=>x.id==line.rx),p=cxCalc().who.find(x=>x.key==(m||{}).id||x.key==line.m),max=(e?e.a:0)+(p?Math.max(p.owed,0):0);if(m&&m.id!=line.m)return 'Vente réglée par déduction : supprimez-la puis recréez-la pour changer de personne';if(amt>max)return 'Le club ne lui doit que '+f(max);if(e)e.a=amt;line.q=q;line.a=amt;return}
   const key='o:'+a+':'+b,got0=stP(line),m0=line.m,w=$('jw_'+id)?V('jw_'+id):'';const r=V('jr_'+id),vp=cents(V('jv_'+id)||'0');if(r=='part'&&!(vp>0&&vp<amt))return 'Montant reçu : entre 0 et '+f(amt);if(r=='part')line.vp=vp;else delete line.vp;line.q=q;line.a=r=='gift'?0:amt;if(m){line.m=m.id;line.nm=m.full||m.n}delete line.gift;if(r=='gift')line.gift=1;if(r=='paid')line.paid=line.paid||Date.now();else delete line.paid;jrLink(key,key,w,stP(line),it.n+' ×'+q+' ('+(line.nm||'')+')',stP(line)!=got0||line.m!=m0)},
  jrDrop(v){if(me.r!='boss'||me.dg)return 'Réservé au président';const k=new Set(v.split('|')),b=D.m.find(x=>x.r=='boss'),st=stList(),drop=new Set();
-  for(const x of st){const out=(x.out||[]).filter(o=>!(k.has('o:'+x.id+':'+o.id)||o.rx&&k.has('x:'+o.rx))),inn=(x.in||[]).filter(p=>!k.has('i:'+x.id+':'+p.id));if(inn.reduce((a,p)=>a+p.q,0)<out.reduce((a,o)=>a+o.q,0))return 'Achat non supprimé : des articles de « '+x.n+' » sont déjà remis. Supprimez aussi les remises.'}
+  for(const x of st){const out=(x.out||[]).filter(o=>!(k.has('o:'+x.id+':'+o.id)||o.rx&&k.has('x:'+o.rx))),inn=(x.in||[]).filter(p=>!k.has('i:'+x.id+':'+p.id));if(inn.length<(x.in||[]).length&&inn.concat(x.adj||[]).reduce((a,p)=>a+p.q,0)<out.reduce((a,o)=>a+o.q,0))return 'Achat non supprimé : des articles de « '+x.n+' » sont déjà remis. Supprimez aussi les remises.'}
   st.forEach(x=>{(x.in||[]).forEach(p=>{if(k.has('i:'+x.id+':'+p.id))jrPx(p).forEach(i=>drop.add(i))});x.out=(x.out||[]).filter(o=>{const del=k.has('o:'+x.id+':'+o.id)||o.rx&&k.has('x:'+o.rx);if(del&&o.rx)drop.add(o.rx);return !del});x.in=(x.in||[]).filter(p=>!k.has('i:'+x.id+':'+p.id))});
   b.cx=cxList().filter(e=>!k.has('x:'+e.id)&&!drop.has(e.id));
   D.m.forEach(m=>{if(!m.cot)return;const c={...m.cot};Object.keys(c).forEach(y=>{if(k.has('q:'+m.id+':'+y))delete c[y]});m.cot=c})},
