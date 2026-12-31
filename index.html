@@ -759,7 +759,7 @@ function burBox(boss,people){const all=people.filter(m=>m.r!='boss'),sel=id=>(h=
  link_=m=>m.esp?link(wa(m.ph||'','ROAD KINGS RIDERS CLUB\nVotre espace personnel :\n'+trUrl(m.esp)+'\nLien personnel, ne le partagez pas.'),'📲 Envoyer le lien')+`<small style="word-break:break-all">${trUrl(m.esp)}</small><br><button class="sm line neg" style="width:auto" onclick="if(this.dataset.ok)act('espOff','${m.id}');else{this.dataset.ok=1;this.textContent='Confirmer ?'}">Supprimer le lien</button>`:`<button class="sm line" style="width:auto" onclick="act('espFor','${m.id}')">🔗 Créer un lien (facultatif)</button>`,
  row=m=>`<div class="row" style="display:block"><b>${E(m.full||m.n)}</b> · ${E(tt(m))}${m.bur?`<br><small>Voit : ${m.bur.s.map(k=>TRS[k]).join(', ')||'rien'}</small><details><summary>✏️ Modifier</summary><label>Nom complet</label><input id="be_n_${m.id}" value="${E(m.full||m.n)}"><label>Téléphone</label><input id="be_p_${m.id}" type="tel" value="${E(m.ph||'')}">${qs('be_q_'+m.id,tt(m))}<p>Ce qu’il peut voir :</p>${boxes('be_'+m.id,m.bur.s)}<button class="sm" style="width:auto" onclick="act('burEdit','${m.id}')">Enregistrer</button></details><button class="sm line neg" style="width:auto" onclick="if(this.dataset.ok)act('burOff','${m.id}');else{this.dataset.ok=1;this.textContent='Confirmer ?'}">Retirer du bureau</button> `:'<br>'}${link_(m)}</div>`,
  bu=all.filter(m=>m.bur),li=all.filter(m=>m.esp);
- return `<details class="box" ${OPEN.bur?'open':''} ontoggle="OPEN.bur=this.open"><summary><b>🔑 Membres du bureau (${bu.length})</b></summary><small style="display:block">Facultatif : pour permettre à un responsable (vice-président, trésorier…) de consulter les comptes.</small><label>Membre</label>${sel('bu_m').replace('<select ','<select onchange="$(\'bu_new\').hidden=this.value!=\'new\'" ')}<div id="bu_new" hidden><label>Nom complet</label><input id="bu_n" maxlength="60"><label>Téléphone</label><input id="bu_ph" type="tel" maxlength="20"></div>${qs('bu_q','')}<details><summary>Ce qu’il peut voir (tout par défaut)</summary>${boxes('bu',Object.keys(TRS))}</details><button onclick="act('burSet')">Ajouter au bureau</button>${bu.map(row).join('')}</details>
+ return `<details class="box" ${OPEN.bur?'open':''} ontoggle="OPEN.bur=this.open"><summary><b>🔑 Membres du bureau (${bu.length+1})</b></summary><small style="display:block">Facultatif : pour permettre à un responsable (vice-président, trésorier…) de consulter les comptes.</small><label>Membre</label>${sel('bu_m').replace('<select ','<select onchange="$(\'bu_new\').hidden=this.value!=\'new\'" ')}<div id="bu_new" hidden><label>Nom complet</label><input id="bu_n" maxlength="60"><label>Téléphone</label><input id="bu_ph" type="tel" maxlength="20"></div>${qs('bu_q','')}<details><summary>Ce qu’il peut voir (tout par défaut)</summary>${boxes('bu',Object.keys(TRS))}</details><button onclick="act('burSet')">Ajouter au bureau</button><div class="row" style="display:block"><b>${E((b=>b.full||b.n||'')(D.m.find(m=>m.r=='boss')||{}))}</b> · <span>Président</span><br><small>Accès complet</small></div>${bu.map(row).join('')}</details>
 <details class="box" ${OPEN.esp?'open':''} ontoggle="OPEN.esp=this.open"><summary><b>🔗 Liens personnels des membres (${li.length})</b></summary><small>Le membre complète ses informations manquantes, déclare ses opérations et voit sa situation.</small><label>Membre</label>${sel('es_m')}<button onclick="act('espNew')">Créer son lien</button>${li.map(row).join('')}</details>`}
 function decBox(){const l=decls(),w=l.filter(d=>!d.st);return `<div class="box"><b>📥 Déclarations à valider (${w.length})</b>${w.map(d=>`<div class="row" style="display:block"><b>${E(nmOf(d.m))}</b> : ${E(DCT[d.t])}${d.w?' — '+E(nmOf(d.w)):''}${d.l?'<br>'+E(d.l):''}<label>Montant (DH)</label><input id="dc_${d.id}" inputmode="decimal" value="${d.a/100}"><button class="sm" style="width:auto" onclick="act('dcOk','${d.id}')">✅ Valider</button> <button class="sm line neg" style="width:auto" onclick="act('dcNo','${d.id}')">✕ Refuser</button></div>`).join('')}${l.length>w.length?`<details><summary>Historique</summary><div style="background:#fff;color:#111;overflow-x:auto">${decTab(l.filter(d=>d.st))}</div></details>`:''}</div>`}
 function initBox(people){const done=cxCalc().who.filter(p=>p.adv);
@@ -1297,6 +1297,21 @@ draw();
 (function(){
 const D=`Dépenses|المصاريف|Expenses
 Dernières visites|آخر الزيارات|Latest visits
+Accès complet|صلاحية كاملة|Full access
+Membres du bureau|أعضاء المكتب|Board members
+Voit|يطلع على|Can see
+rien|لا شيء|nothing
+Facultatif : pour permettre à un responsable (vice-président, trésorier…) de consulter les comptes.|اختياري: للسماح لمسؤول (نائب الرئيس، أمين المال…) بالاطلاع على الحسابات.|Optional: lets an officer (vice-president, treasurer…) view the accounts.
+Inchangée|دون تغيير|Unchanged
+Ce qu'il peut voir (tout par défaut)|ما يمكنه الاطلاع عليه (الكل افتراضيا)|What they can see (all by default)
+Ce qu'il peut voir|ما يمكنه الاطلاع عليه|What they can see
+Services payés (cachets, documents…)|خدمات مؤداة (أختام، وثائق…)|Paid services (stamps, documents…)
+Solde de départ (dépenses avant l'application)|رصيد البداية (مصاريف ما قبل التطبيق)|Opening balance (expenses before the app)
+Télécharger le rapport en PDF|تحميل التقرير بصيغة PDF|Download report as PDF
+Résumé (solde de la caisse)|ملخص (رصيد الصندوق)|Summary (treasury balance)
+Déclarations des membres|تصريحات الأعضاء|Members' declarations
+Créer un lien (facultatif)|إنشاء رابط (اختياري)|Create a link (optional)
+Supprimer le lien|حذف الرابط|Delete link
 Dans l'application|متصل بالتطبيق الآن|In the app
 Pas encore entré|لم يدخل بعد|Not yet signed in
 Annuel|السنوي|Yearly
@@ -1654,7 +1669,7 @@ function tx(s,d){const n=norm(s);if(!n)return null;let [p,c,q]=split(n);if(!c)re
  let v=M.get(c.toLowerCase());
  if(v!==undefined)return p+v+fix(q)
  if(d>2)return null;
- for(const sep of [' : ',' — ',' · ']){if(c.includes(sep)){let hit=false;const r=c.split(sep).map(x=>{const y=tx(x,d+1);if(y!==null){hit=true;return y}return x});if(hit)return p+r.join(sep)+fix(q)}}
+ for(const sep of [' : ',' — ',' · ',', ']){if(c.includes(sep)){let hit=false;const r=c.split(sep).map(x=>{const y=tx(x,d+1);if(y!==null){hit=true;return y}return x});if(hit)return p+r.join(sep)+fix(q)}}
  const m=c.match(/^(.+?)(\s*(?:\(.*|\d.*))$/);if(m){const y=tx(m[1],d+1);if(y!==null){const z=tx(m[2],d+1);return p+y+(z!==null?' '+z:m[2])+fix(q)}}
  return null}
 window.rkrcTr=s=>L=='fr'?s:String(s).split('\n').map(x=>tx(x,0)??x).join('\n');
