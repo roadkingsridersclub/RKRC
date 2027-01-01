@@ -1126,9 +1126,9 @@ async function quickSend(b){const q=QP;if(!q)return;const raw={},vals=[];for(con
  try{chosen=room;await F.batch(w);QP=null;qOk=true;mateCount=0;joined=true;draw()}catch(e){b.disabled=false;alertBox('Non envoyé : inscriptions fermées ou pas de connexion')}}
 async function quickJoin(){const x=V('qk').trim();if(!x)return alertBox('Saisissez votre N° d’adhésion, votre téléphone ou votre CIN');
  const room=$('qr')?$('qr').value:offer(invite).length?offer(invite)[0][0]:'';if($('qr')&&!room)return alertBox('Choisissez le type d’hébergement');
- $('qb').disabled=true;const stop=m=>{$('qb').disabled=false;alertBox(m)},doc_=async y=>F.get('signup/'+JN+'/chk/'+await hx(JN+':'+y)),has=async y=>!!await doc_(y);QP=null;$('qc').innerHTML='';
+ $('qb').disabled=true;const stop=m=>{$('qb').disabled=false;$('qc').innerHTML=`<p class="neg" role="alert" style="text-align:center"><b>${E(m)}</b></p>`},doc_=async y=>F.get('signup/'+JN+'/chk/'+await hx(JN+':'+y)),has=async y=>!!await doc_(y);QP=null;$('qc').innerHTML='';
  try{const tries=[['p',phKey(x).length>=9?phKey(x):''],['n',numKey(x)],['c',cinKey(x)]];let hit=null;for(const [k,v] of tries)if(v&&await has('q:'+k+':'+v)){hit=[k,v];break}
-  if(!hit)return stop('Non reconnu. Vérifiez la saisie, ou remplissez le formulaire ci-dessous.');const [k,v]=hit,sfx={p:'',n:'n',c:'c'}[k];
+  if(!hit)return stop('Non reconnu. L’inscription rapide est réservée aux adhérents et au bureau enregistrés. Vérifiez la saisie, ou remplissez le formulaire ci-dessous.');const [k,v]=hit,sfx={p:'',n:'n',c:'c'}[k];
   if(await has('s'+sfx+':'+v))return stop('⛔ Vous n’êtes pas autorisé à vous inscrire à cette activité (sanction en cours).');
   if(await has('x'+sfx+':'+v))return stop('⛔ Votre inscription nécessite l’accord du président du club. Veuillez le contacter.');
   const lk=k=='p'?await lockId(JN,x):k=='n'?await hx(JN+':n:'+v):'';if(lk&&await F.get('signup/'+JN+'/taken/'+lk)){qDone=true;joined=true;return draw()}
@@ -1415,6 +1415,7 @@ Saisissez votre code secret|أدخلوا رمزكم السري|Enter your secret
 Code secret incorrect|الرمز السري غير صحيح|Wrong secret code
 Fin des inscriptions dans|نهاية التسجيل بعد|Registration closes in
 Début de l’activité dans|بداية النشاط بعد|Activity starts in
+Non reconnu. L’inscription rapide est réservée aux adhérents et au bureau enregistrés. Vérifiez la saisie, ou remplissez le formulaire ci-dessous.|غير معروف. التسجيل السريع خاص بالمنخرطين وأعضاء المكتب المسجلين. تحققوا من الرقم أو املؤوا الاستمارة أسفله.|Not recognised. Quick registration is for recorded members and board only.
 La liste sera affichée après validation.|تظهر اللائحة بعد المصادقة.|The list appears after validation.
 Vous êtes déjà inscrit(e) ✅|أنتم مسجلون من قبل ✅|You are already registered ✅
 Déjà membre ? Inscription rapide|عضو مسجل؟ تسجيل سريع|Already a member? Quick registration
