@@ -1423,7 +1423,10 @@ function accordion(){if(!me||JN)return;const seen={};
   let k='ac_'+tab+'_'+h.textContent.replace(/[0-9(),.\/ ]+/g,'');seen[k]=(seen[k]||0)+1;k+=seen[k];
   const d=document.createElement('details'),m=document.createElement('summary'),b=document.createElement('b'),c=document.createElement('div');d.className=x.className;d.style.cssText=x.style.cssText;if(x.id)d.id=x.id;d.open=!!OPEN[k]||!!x.querySelector('#en_cin');d.ontoggle=()=>OPEN[k]=d.open;
   b.append(...h.childNodes);m.append(b);h.remove();c.append(...x.childNodes);const f=c.firstChild;if(f&&f.nodeType==3)f.textContent=f.textContent.replace(/^\s*[:·]\s*/,'');d.append(m,c);x.replaceWith(d)})}
-function draw(){drawAll();accordion();cdTop();pendDraw();if(me&&me.dg)dgView()}
+function partTop(){if(!me||JN||SP||loading||!['ops','rep','reg','trips'].includes(tab))return;const t=trip();if(!t||t.arc||$('ptop'))return;const l=regMem(t);
+ const h=`<details id="ptop" class="box" style="border-width:2px" ${OPEN.ptop?'open':''} ontoggle="OPEN.ptop=this.open"><summary><b><span>👥 Participants</span> (${l.length})</b><small class="nm" style="display:block">${E(t.n)}</small></summary>${l.map((m,i)=>`<div style="padding:8px 0;border-bottom:1px solid rgba(201,162,75,.3)">${ptsPill(lyOf(m).total)}${i+1}. <span class="nm">${E(m.full||m.n)}</span></div>`).join('')||'<p>Personne pour le moment.</p>'}</details>`;
+ const c=$('cdtop');c?c.insertAdjacentHTML('afterend',h):$('app').insertAdjacentHTML('afterbegin',h)}
+function draw(){drawAll();accordion();cdTop();partTop();pendDraw();if(me&&me.dg)dgView()}
 function dgLinks(){const a=D.adh,l=D.t.filter(t=>t.inv&&!t.arc),w=(x,b)=>link('https://wa.me/?text='+encodeURIComponent(x),b);
  const h=l.map(t=>w(`🏍️ *ROAD KINGS RIDERS CLUB*\n\n${linkHead(t)} :\n${details(t.reg||{}).map(x=>x+'\n').join('')}${offer(t.reg).map(([x,v])=>`• ${x} : ${f(v)}`).join('\n')}${offer(t.reg).length?'\n':''}${(t.reg||{}).acc&&offer(t.reg).length?`\n💳 Pour confirmer votre participation, paiement au compte :\n${t.reg.acc}\n`:''}\n👉 https://${location.host+location.pathname}?j=${t.inv}`,'📲 Activité : '+E(t.n))).join('')+(a&&a.inv&&(a.on||a.renOn)?w(`🏍️ *Road Kings Riders Club*\n\nDemande d’adhésion ${a.year} :\n${adhUrl()}`,'📲 Lien d’adhésion'):'');
  return `<div class="box"><b>🔗 Liens à envoyer</b>${h||'<p><small>Aucun lien actif : demandez au président.</small></p>'}</div>`}
@@ -1577,6 +1580,7 @@ Mes informations|معلوماتي|My details
 🏆 Par points|🏆 حسب النقط|🏆 By points
 Points après la première activité|النقط بعد أول نشاط|Points after first activity
 Points à l’inscription|النقط عند التسجيل|Points on sign-up
+👥 Participants|👥 المشاركون|👥 Participants
 La liste sera affichée après validation.|تظهر اللائحة بعد المصادقة.|The list appears after validation.
 Vous êtes déjà inscrit(e) ✅|أنتم مسجلون من قبل ✅|You are already registered ✅
 Déjà membre ? Inscription rapide|عضو مسجل؟ تسجيل سريع|Already a member? Quick registration
