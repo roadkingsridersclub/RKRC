@@ -946,12 +946,12 @@ function liveInvite(v){const e=v&&v.exp,ok=v&&(e&&e.toMillis?e.toMillis():Date.p
  const put=()=>Object.entries(keep).forEach(([id,x])=>{const el=$(id);if(el&&(el.tagName!='SELECT'||[...el.options].some(o=>o.value==x)))el.value=x});put();adhKind();if($('jmates')){mates();put()}if($('jq'))qSync();showLeft()}
 const regList=()=>{const l=(invite&&invite.list)||[];return `<div class="box"><b style="display:block">👥 Liste des inscrits : ${l.length}</b>${l.map((n,i)=>`<div style="padding:6px 0;border-bottom:1px solid rgba(201,162,75,.3)">${i+1}. <span class="nm">${E(n)}</span></div>`).join('')||'<p><small>La liste sera affichée après validation.</small></p>'}</div>`};
 const joinedExtra=()=>`<div id="jreg">${regList()}</div>`;
-const cdLeft=at=>{let x=Math.floor((new Date(at).getTime()-Date.now())/1e3);if(!(x>0))return '';const d=Math.floor(x/86400),h=Math.floor(x%86400/3600),mn=Math.floor(x%3600/60),p=n=>String(n).padStart(2,'0');return (d?d+' j ':'')+p(h)+' h '+p(mn)+' min '+p(x%60)+' s'};
-const cdBox=(lim=invite&&invite.lim,when=invite&&invite.when)=>{const l=[lim&&['⏳ Fin des inscriptions dans',lim+'T23:59:59'],when&&['🏁 Début de l’activité dans',when]].filter(x=>x&&cdLeft(x[1]));return l.length?`<div class="box" style="text-align:center">${l.map(([t,at])=>`<div style="padding:4px 0"><small>${t}</small><br><b dir="ltr" data-cd="${E(at)}" style="font-size:1.35em;color:var(--gold)">${cdLeft(at)}</b></div>`).join('')}</div>`:''};
+const cdLeft=at=>{let x=Math.floor((new Date(at).getTime()-Date.now())/1e3);if(!(x>0))return '';const d=Math.floor(x/86400),h=Math.floor(x%86400/3600),mn=Math.floor(x%3600/60),p=n=>String(n).padStart(2,'0');return (d?d+'j ':'')+p(h)+':'+p(mn)+':'+p(x%60)};
+const cdBox=(lim=invite&&invite.lim,when=invite&&invite.when)=>{const l=[lim&&['⏳ Inscriptions',lim+'T23:59:59'],when&&['🏁 Départ',when]].filter(x=>x&&cdLeft(x[1]));return l.length?`<div style="display:flex;margin:6px 0;border:1px solid rgba(201,162,75,.55);border-radius:999px;background:linear-gradient(90deg,rgba(201,162,75,.14),rgba(201,162,75,.03));overflow:hidden">${l.map(([t,at],i)=>`<div style="flex:1;min-width:0;text-align:center;padding:5px 6px;line-height:1.25;${i?'border-inline-start:1px solid rgba(201,162,75,.4)':''}"><small style="display:block;font-size:.72em;opacity:.8;white-space:nowrap">${t}</small><b dir="ltr" data-cd="${E(at)}" style="display:block;color:var(--gold);font-size:1em;white-space:nowrap;font-variant-numeric:tabular-nums">${cdLeft(at)}</b></div>`).join('')}</div>`:''};
 const whenOf=t=>{const d=t.doc||{};return d.du?d.du+'T'+(d.hd||d.hr||'00:00'):''};
 const tripCd=t=>cdBox((t.reg||{}).lim,whenOf(t));
-function cdTop(){if(!me||JN||SP||loading||!['ops','rep','reg'].includes(tab))return;const t=trip();if(!t||t.arc||$('cdtop'))return;const h=tripCd(t);if(h)$('app').insertAdjacentHTML('afterbegin',`<div id="cdtop"><p style="text-align:center"><b class="nm">${E(t.n)}</b></p>${h}</div>`)}
-setInterval(()=>document.querySelectorAll('[data-cd]').forEach(el=>{el.textContent=cdLeft(el.dataset.cd)||'00 h 00 min 00 s'}),1000);
+function cdTop(){if(!me||JN||SP||loading||!['ops','rep','reg'].includes(tab))return;const t=trip();if(!t||t.arc||$('cdtop'))return;const h=tripCd(t);if(h)$('app').insertAdjacentHTML('afterbegin',`<div id="cdtop">${h}</div>`)}
+setInterval(()=>document.querySelectorAll('[data-cd]').forEach(el=>{el.textContent=cdLeft(el.dataset.cd)||'00:00:00'}),1000);
 const signDoc=t=>{const r=t.reg||{},o={when:whenOf(t),list:t.p.map(i=>(D.m.find(m=>m.id==i)||{}).n).filter(Boolean),n:t.n,pr:r.pr||{},acc:r.acc||'',lim:r.lim||'',places:r.places||0,ask:r.ask||[],day:!!r.day,stays:r.stays||[],oth:r.oth||[],tent:r.tent||0,booked:persons(t),cond:r.cond||'',newOn:!!(D.adh&&D.adh.on),vipFree:!!t.vipFree,ctl:!r.noctl,others:r.noctl?[]:D.t.filter(o=>o!=t&&!o.arc&&o.inv).map(o=>o.inv),madh:!r.noctl&&D.adh&&(D.adh.on||D.adh.renOn)?D.adh.inv:'',must:!r.noctl&&D.adh&&D.adh.must?D.adh.year:0,renOn:!!(D.adh&&D.adh.renOn),ty:t.ty||'',rec:!!r.rec,wa:r.rec?r.wa||'':''};EXTRA.forEach(([k])=>o[k]=r[k]||'');const d=docOf(t);o.rdv=meet(d);o.per=period(d);o.dest=d.lieu||'';return o};
 const frDay=v=>v.split('-').reverse().join('/');
 const stayRow=(x={})=>`<div class="stay" style="display:flex;gap:8px"><input class="sn" inputmode="numeric" placeholder="Nuits" value="${x.n||''}" style="width:80px;flex:none"><input class="sl" maxlength="80" placeholder="Lieu / hôtel de ces nuits" value="${E(x.l||'')}" style="flex:1;min-width:0"></div>`;
@@ -1415,6 +1415,8 @@ Saisissez votre code secret|أدخلوا رمزكم السري|Enter your secret
 Code secret incorrect|الرمز السري غير صحيح|Wrong secret code
 ⏳ Fin des inscriptions dans|⏳ ينتهي التسجيل بعد|⏳ Registration closes in
 🏁 Début de l’activité dans|🏁 يبدأ النشاط بعد|🏁 Activity starts in
+⏳ Inscriptions|⏳ التسجيل|⏳ Registration
+🏁 Départ|🏁 الانطلاق|🏁 Start
 La liste sera affichée après validation.|تظهر اللائحة بعد المصادقة.|The list appears after validation.
 Vous êtes déjà inscrit(e) ✅|أنتم مسجلون من قبل ✅|You are already registered ✅
 Déjà membre ? Inscription rapide|عضو مسجل؟ تسجيل سريع|Already a member? Quick registration
