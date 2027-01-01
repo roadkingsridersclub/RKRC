@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><script>if(location.protocol=='http:'&&/\.github\.io$/.test(location.hostname))location.replace('https:'+location.href.slice(5))</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#150d0e"><link rel="icon" href="icon-192.png"><title>RKRC-TRIP</title><meta name="apple-mobile-web-app-title" content="RKRC-TRIP"><meta name="application-name" content="RKRC-TRIP">
+<link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#150d0e"><link rel="icon" href="icon-192.png"><title>RKRC CLUB</title><meta name="apple-mobile-web-app-title" content="RKRC CLUB"><meta name="application-name" content="RKRC CLUB">
 <meta name="claude:search" content="Application de comptes pour un club de motards : membres, activités, dépenses partagées, avances, bilan et envoi par WhatsApp. Motorcycle club trip expense splitter in French.">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Cairo:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -537,7 +537,7 @@ async function joinCode(){const c=V('cd').replace(/\s/g,'');if(/^\d{4}$/.test(c)
 function welcome(note){const back='<button class="line" onclick="sel=\'\';msg=\'\';draw()">← Retour</button>';
  if(sel=='p')return `<div class="box"><h2>Espace Président</h2>${note}<input id="pw" type="password" autocomplete="current-password" placeholder="Votre code secret" value="${kept('rkrcPw')}">${keepBox()}<button onclick="passLogin()">Se connecter</button><button class="line" onclick="passReset()">Code oublié ou à créer</button><button class="line" onclick="F.login(keepOn()).catch(()=>alertBox('Connexion annulée : utilisez e-mail et mot de passe'))">Se connecter avec Google</button>${back}</div>`;
  if(sel=='m')return `<div class="box"><h2>Espace Membres</h2>${note}${codeBox()}<small>Le code est envoyé par le président. Vous ne le saisissez qu’une fois.</small>${back}</div>`;
- return `<div class="box"><h2>Connexion</h2><p style="text-align:center">Gestion des dépenses du club<br><small>Veuillez choisir votre espace</small></p>${note}<button onclick="sel='p';msg='';draw()">Espace Président</button><button class="line" onclick="sel='m';msg='';draw()">Espace Membres</button></div>`}
+ return `<div class="box"><h2>Connexion</h2><p style="text-align:center">Gestion du club<br><small>Veuillez choisir votre espace</small></p>${note}<button onclick="sel='p';msg='';draw()">Espace Président</button><button class="line" onclick="sel='m';msg='';draw()">Espace Membres</button></div>`}
 function passLogin(){const p=V('pw');if(!p)return alertBox('Saisissez votre code');msg='';{const k=keepOn();F.pass(BOSS,p,k).then(()=>{try{k?localStorage.rkrcPw=p:localStorage.removeItem('rkrcPw')}catch(e){}}).catch(x=>alertBox(x&&x.code=='auth/operation-not-allowed'?'Activez « E-mail / Mot de passe » dans Firebase':'Code incorrect'))}}
 function passReset(){F.reset(BOSS).then(()=>alert('Un message vient d’être envoyé à '+BOSS+'. Ouvrez-le (voir aussi les spams), choisissez votre code (au moins 6 caractères), puis revenez ici.')).catch(()=>alertBox('Envoi impossible : vérifiez la connexion'))}
 function joinLink(){const l=V('lk'),c=V('cd'),k=(l.match(/[?&]k=([a-z0-9]+)/i)||[])[1],g=(l.match(/[?&]a=([a-z0-9]+)/i)||[])[1];if(!k&&!g)return alertBox('Collez le lien complet reçu du président');if(!/^\d{4}$/.test(c))return alertBox('Le code contient 4 chiffres');
@@ -1604,7 +1604,7 @@ Espace Membres|فضاء الأعضاء|Members area
 Code oublié ou à créer|استرجاع الرمز أو إنشاؤه|Forgot or create a code
 Se connecter avec Google|الدخول بحساب Google|Sign in with Google
 Connexion|الدخول|Login
-Gestion des dépenses du club|تدبير مصاريف النادي|Club expense management
+Gestion du club|تدبير النادي|Club management
 Veuillez choisir votre espace|اختاروا فضاءكم|Please choose your area
 Chargement|جاري التحميل|Loading
 Enregistrer|تسجيل|Save
