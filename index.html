@@ -986,7 +986,7 @@ function waitOk(k,id){const t=D.t.find(y=>y.inv==k&&!y.arc),x=(PEND[k]||[]).find
  const r=pendTake(k,id),full=String(r.full||r.n||'').slice(0,60);
  if(!m){let nm=full;for(let i=2;D.m.some(y=>y.n.toLowerCase()==nm.toLowerCase());i++)nm=full+' '+i;m={id:uid(),n:nm,full,ph:String(r.ph||'').slice(0,20),cin:'',ti:'Invité',r:'rider'};D.m.push(m)}
  if(!t.p.includes(m.id)){t.p.push(m.id);t.joined=[...(t.joined||[]),m.id];const o=offer(t.reg);if(o.length==1&&!(t.book||{})[m.id])t.book={...t.book,[m.id]:{room:o[0][0],a:o[0][1]}}}
- save();F.del('signup/'+k+'/req/'+r.id).catch(()=>{});draw();pendDraw();alertBox('✅ Nouvelle inscription : '+m.n)}
+ save();F.del('signup/'+k+'/req/'+r.id).catch(()=>{});draw();tell(t,r,'ok');pendDraw();scrollTo(0,0)}
 function joinPage(){if(loading)return '<div class="box">Chargement…</div>';
  if(invite&&invite.upd)return upPage();
  if(invite&&invite.bur)return burPage();
@@ -1379,7 +1379,7 @@ function lastTab(def){let t='';try{t=localStorage.rkrcTab||''}catch(e){}return t
 const PEND={};
 const reqIs=(r,m)=>!!(phKey(r.ph).length>=9&&phKey(m.ph)==phKey(r.ph)||numKey(r.num)&&numKey(m.num)==numKey(r.num)||cinKey(r.cin)&&cinKey(m.cin)==cinKey(r.cin));
 const autoReq=r=>r.col!='wait'&&(r.col=='quick'||D.m.some(m=>quickOk(m)&&(phKey(r.ph).length>=9&&phKey(m.ph)==phKey(r.ph)&&(!cinKey(m.cin)||cinKey(m.cin)==cinKey(r.cin))||numKey(r.num)&&numKey(m.num)==numKey(r.num)&&cinKey(r.cin)&&cinKey(m.cin)==cinKey(r.cin))));
-function pendIn(k,all){const old=PEND[k]||[],t=D.t.find(y=>y.inv==k&&!y.arc);if(!t){PEND[k]=all;return}const auto=all.filter(autoReq),list=all.filter(r=>!auto.includes(r));PEND[k]=list;if(auto.length)enrol(k,auto);const nw=list.filter(r=>!old.some(o=>o.id==r.id));if(nw.length)alertBox('🕓 Nouvelle demande d’inscription : à valider');freeStale(k,t);pendDraw()}
+function pendIn(k,all){const old=PEND[k]||[],t=D.t.find(y=>y.inv==k&&!y.arc);if(!t){PEND[k]=all;return}const auto=all.filter(r=>autoReq(r)&&!(t.wl||[]).includes(r.id)),list=all.filter(r=>!auto.includes(r));PEND[k]=list;if(auto.length)enrol(k,auto);const nw=list.filter(r=>!old.some(o=>o.id==r.id));if(nw.length)alertBox('🕓 Nouvelle demande d’inscription : à valider');freeStale(k,t);pendDraw()}
 function pendName(r){const m=r.col=='quick'&&D.m.find(m=>reqIs(r,m));return m?m.n:r.full||r.n||r.ph||''}
 const PIMG={};
 function pendInfo(k,r){const m=D.m.find(m=>reqIs(r,m)),v=(a,b)=>String(r[a]||(m&&m[b||a])||'').slice(0,150);
@@ -1388,13 +1388,24 @@ function pendInfo(k,r){const m=D.m.find(m=>reqIs(r,m)),v=(a,b)=>String(r[a]||(m&
  return `<div style="margin:8px 0"><p>${m?'<b class="pos">✅ Déjà enregistré dans l’application</b>':'<b class="neg">🆕 Nouvelle personne</b>'}</p>${rows.map(([l,x])=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><small>${l}</small><b class="nm" style="font-size:1em;overflow-wrap:anywhere">${E(x)}</b></div>`).join('')}${img('id'+r.id,'🪪 Pièce d’identité')}${r.rc&&!String(r.rc).startsWith('honneur')?img(r.rc,'🧾 Reçu de paiement'):''}</div>`}
 function pendOpen(el,k,id){OPEN['pd'+id]=el.open;const r=(PEND[k]||[]).find(x=>x.id==id);if(!el.open||!r||!F||!F.get)return;
  ['id'+r.id,r.rc&&!String(r.rc).startsWith('honneur')?String(r.rc):''].filter(x=>x&&PIMG[k+'/'+x]===undefined).forEach(x=>{PIMG[k+'/'+x]='';F.get('signup/'+k+'/receipts/'+x).then(d=>{if(d&&String(d.d).startsWith('data:image')){PIMG[k+'/'+x]=d.d;pendDraw()}}).catch(()=>{delete PIMG[k+'/'+x]})})}
+let TELL=[];
+function tell(t,r,st){const m=D.m.find(m=>reqIs(r,m)),nm=(m&&(m.full||m.n))||r.full||r.n||'',ph=r.ph||(m&&m.ph)||'';if(phKey(ph).length<9)return;
+ const [fr,ar]={ok:['votre inscription est confirmée ✅ (liste officielle).','تم تأكيد تسجيلكم في اللائحة الرسمية ✅'],wait:['vous êtes sur la liste d’attente ⏳. Nous vous contacterons si une place se libère.','أنتم في لائحة الانتظار ⏳ وسنتصل بكم إذا توفر مكان.'],no:Number((t.reg||{}).places)>0&&persons(t)>=Number(t.reg.places)?['la réservation définitive est complète. Toutes nos excuses, à la prochaine sortie ! 🏍️','نعتذر لكم لأن الحجز النهائي قد اكتمل. إلى الخرجة المقبلة إن شاء الله 🏍️']:['votre demande d’inscription n’a pas été retenue. Toutes nos excuses, à la prochaine sortie ! 🏍️','نعتذر لكم لعدم قبول طلب تسجيلكم. إلى الخرجة المقبلة إن شاء الله 🏍️']}[st];
+ TELL=[...TELL.filter(x=>x.id!=r.id),{id:r.id,nm,st,u:wa(ph,`🏍️ *ROAD KINGS RIDERS CLUB*\n\nBonjour ${nm}, pour « ${t.n} » : ${fr}\n\nالسلام عليكم، بخصوص « ${t.n} » : ${ar}`)}];pendDraw()}
+function tellOff(id){TELL=TELL.filter(x=>x.id!=id);pendDraw()}
+const tellBox=()=>me&&me.r=='boss'&&!me.dg&&!JN&&TELL.length?`<div class="box"><h2>📲 Informer les demandeurs</h2>${TELL.map(x=>`<div style="padding:6px 0;text-align:center"><span class="nm">${E(x.nm)}</span><small style="display:block">${{ok:'✅ Liste officielle',wait:'⏳ Liste d’attente',no:'✖ Demande annulée'}[x.st]}</small>${link(x.u,'📲 Informer sur WhatsApp')}<button class="line" onclick="tellOff('${E(x.id)}')">Fermer</button></div>`).join('')}</div>`:'';
 function pendDraw(){let b=$('pend');if(!b){b=document.createElement('div');b.id='pend';$('app').before(b)}
  const l=me&&me.r=='boss'&&!me.dg&&!JN?Object.entries(PEND).flatMap(([k,v])=>{const t=D.t.find(y=>y.inv==k&&!y.arc);return t?v.map(r=>({k,t,r})):[]}):[];
- l.sort((a,b)=>a.r.at-b.r.at);const h=l.length?`<div class="box"><h2>🕓 Demandes d’inscription : ${l.length}</h2>${l.map(({k,t,r})=>`<details ${OPEN['pd'+r.id]?'open':''} ontoggle="pendOpen(this,'${E(k)}','${E(r.id)}')" style="padding:8px 0;border-bottom:1px solid rgba(201,162,75,.3)"><summary><span class="nm">${E(pendName(r))}</span><small style="display:block">${E(t.n)}</small>${r.col=='wait'?`<small style="display:block"><b>⏳ Liste d’attente</b> · ${Number((t.reg||{}).places)>persons(t)?'<span class="pos">✅ Une place est libre</span>':'<span class="neg">Activité complète</span>'}</small>`:''}</summary>${pendInfo(k,r)}<div style="display:flex;gap:8px"><button onclick="regOk('${E(k)}','${E(r.id)}')">✅ Accepter</button><button class="line" onclick="regNo('${E(k)}','${E(r.id)}')">✖ Annuler</button></div></details>`).join('')}</div>`:'';
- if(b.innerHTML!=h)b.innerHTML=h}
+ l.sort((a,b)=>a.r.at-b.r.at);const h=l.length?`<div class="box"><h2>🕓 Demandes d’inscription : ${l.length}</h2>${l.map(({k,t,r})=>`<details ${OPEN['pd'+r.id]?'open':''} ontoggle="pendOpen(this,'${E(k)}','${E(r.id)}')" style="padding:8px 0;border-bottom:1px solid rgba(201,162,75,.3)"><summary><span class="nm">${E(pendName(r))}</span><small style="display:block">${E(t.n)}</small>${isWl(t,r)?`<small style="display:block"><b>⏳ Liste d’attente</b> · ${Number((t.reg||{}).places)>persons(t)?'<span class="pos">✅ Une place est libre</span>':'<span class="neg">Activité complète</span>'}</small>`:''}</summary>${pendInfo(k,r)}<button onclick="regOk('${E(k)}','${E(r.id)}')">✅ Liste officielle</button>${isWl(t,r)?'':`<button class="line" onclick="regWait('${E(k)}','${E(r.id)}')">⏳ Liste d’attente</button>`}<button class="line" onclick="regNo('${E(k)}','${E(r.id)}')">✖ Annuler la demande</button></details>`).join('')}</div>`:'';
+ const z=tellBox()+h;if(b.innerHTML!=z)b.innerHTML=z}
 const pendTake=(k,id)=>{const r=(PEND[k]||[]).find(x=>x.id==id);if(r)PEND[k]=PEND[k].filter(x=>x!=r);return r};
-function regOk(k,id){if((PEND[k]||[]).some(x=>x.id==id&&x.col=='wait'))return waitOk(k,id);const r=pendTake(k,id);if(r)enrol(k,[r]);pendDraw()}
-function regNo(k,id){const x=(PEND[k]||[]).find(x=>x.id==id);if(!x||!confirm('Annuler cette demande d’inscription ?\n'+pendName(x)))return;const r=pendTake(k,id),fail_=()=>alertBox('⚠️ Non annulée : vérifiez la connexion');
+const isWl=(t,r)=>r.col=='wait'||(t.wl||[]).includes(r.id);
+const wlDrop=(t,id)=>{if(t&&(t.wl||[]).includes(id))t.wl=t.wl.filter(x=>x!=id)};
+function regWait(k,id){const t=D.t.find(y=>y.inv==k&&!y.arc);if(!t||!(PEND[k]||[]).some(x=>x.id==id))return;t.wl=[...(t.wl||[]).filter(x=>x!=id),id];save();F.del('signup/'+k+'/seats/'+id).catch(()=>{});tell(t,(PEND[k]||[]).find(x=>x.id==id),'wait');pendDraw();scrollTo(0,0)}
+function regOk(k,id){const t=D.t.find(y=>y.inv==k&&!y.arc),x=(PEND[k]||[]).find(x=>x.id==id);if(!t||!x)return;if(x.col=='wait'){wlDrop(t,id);return waitOk(k,id)}
+ const max=Number((t.reg||{}).places)||0;if(max&&persons(t)>=max&&!confirm('L’activité est complète. Ajouter quand même à la liste officielle ?'))return;
+ const r=pendTake(k,id);wlDrop(t,id);if(r){enrol(k,[r]);save();if(D.m.some(m=>t.p.includes(m.id)&&reqIs(r,m))){tell(t,r,'ok');scrollTo(0,0)}}pendDraw()}
+function regNo(k,id){const x=(PEND[k]||[]).find(x=>x.id==id);if(!x||!confirm('Annuler cette demande d’inscription ?\n'+pendName(x)))return;{const t=D.t.find(y=>y.inv==k);if(t){wlDrop(t,id);save();tell(t,x,'no')}}const r=pendTake(k,id),fail_=()=>alertBox('⚠️ Non annulée : vérifiez la connexion');
  ['req/','seats/'].forEach(c=>F.del('signup/'+k+'/'+c+r.id).catch(fail_));F.del('signup/'+k+'/receipts/id'+r.id).catch(()=>{});if(r.rc&&!String(r.rc).startsWith('honneur'))F.del('signup/'+k+'/receipts/'+r.rc).catch(()=>{});
  [r,...D.m.filter(m=>reqIs(r,m))].forEach(m=>unlock(k,m).catch(()=>{}));pendDraw()}
 const untitled=x=>tab=='mem'&&x.querySelector('[aria-label="Modifier"],#en_cin')?'👥 Liste des membres':tab=='trips'&&x.querySelector('select')&&x.querySelector('button')?'➕ Nouvelle activité':tab=='sp'?'📅 Programme annuel':tab=='arc'&&x.textContent.length>80?'🗄️ Activités archivées':tab=='doc'&&x.textContent.includes('Document destiné')?'🏛️ Destinataire du document':'';
@@ -1545,6 +1556,12 @@ Inscrit par|سجله|Registered by
 Accompagnant|المرافق|Companion
 🪪 Pièce d’identité|🪪 وثيقة الهوية|🪪 ID document
 🧾 Reçu de paiement|🧾 وصل الأداء|🧾 Payment receipt
+✅ Liste officielle|✅ اللائحة الرسمية|✅ Official list
+✖ Annuler la demande|✖ إلغاء الطلب|✖ Cancel request
+⏳ Ajouté à la liste d’attente|⏳ أضيف إلى لائحة الانتظار|⏳ Added to waiting list
+📲 Informer les demandeurs|📲 إخبار أصحاب الطلبات|📲 Inform applicants
+📲 Informer sur WhatsApp|📲 إخباره عبر واتساب|📲 Inform on WhatsApp
+✖ Demande annulée|✖ طلب ملغى|✖ Request cancelled
 La liste sera affichée après validation.|تظهر اللائحة بعد المصادقة.|The list appears after validation.
 Vous êtes déjà inscrit(e) ✅|أنتم مسجلون من قبل ✅|You are already registered ✅
 Déjà membre ? Inscription rapide|عضو مسجل؟ تسجيل سريع|Already a member? Quick registration
