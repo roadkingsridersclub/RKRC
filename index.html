@@ -1381,9 +1381,16 @@ const reqIs=(r,m)=>!!(phKey(r.ph).length>=9&&phKey(m.ph)==phKey(r.ph)||numKey(r.
 const autoReq=r=>r.col!='wait'&&(r.col=='quick'||D.m.some(m=>quickOk(m)&&(phKey(r.ph).length>=9&&phKey(m.ph)==phKey(r.ph)&&(!cinKey(m.cin)||cinKey(m.cin)==cinKey(r.cin))||numKey(r.num)&&numKey(m.num)==numKey(r.num)&&cinKey(r.cin)&&cinKey(m.cin)==cinKey(r.cin))));
 function pendIn(k,all){const old=PEND[k]||[],t=D.t.find(y=>y.inv==k&&!y.arc);if(!t){PEND[k]=all;return}const auto=all.filter(autoReq),list=all.filter(r=>!auto.includes(r));PEND[k]=list;if(auto.length)enrol(k,auto);const nw=list.filter(r=>!old.some(o=>o.id==r.id));if(nw.length)alertBox('🕓 Nouvelle demande d’inscription : à valider');freeStale(k,t);pendDraw()}
 function pendName(r){const m=r.col=='quick'&&D.m.find(m=>reqIs(r,m));return m?m.n:r.full||r.n||r.ph||''}
+const PIMG={};
+function pendInfo(k,r){const m=D.m.find(m=>reqIs(r,m)),v=(a,b)=>String(r[a]||(m&&m[b||a])||'').slice(0,150);
+ const rows=[['Nom complet',String(r.full||(m&&(m.full||m.n))||r.n||'')],['Civilité',v('civ')],['Qualité',v('ti')],['N° d’adhésion',v('num')],['Téléphone',v('ph')],['CIN / passeport',v('cin')],['Date de naissance',v('yob')],['Lieu de naissance',v('pob')],['Moto / véhicule',v('moto','veh')],['Permis de conduire',v('lic')],['Groupe sanguin',v('bld')],['Contact en cas d’urgence',v('urg')],['Hébergement',String(r.room||'')],['Accompagnant',String(r.pax||'')],['Couleur',String(r.col!='wait'&&r.col!='quick'&&r.col||'')],['Remarque',String(r.note||'')],['Inscrit par',String(r.by&&!/^\d+$/.test(r.by)?r.by:'')],['Reçue le',r.at?new Date(r.at).toLocaleString('fr-FR'):'']].filter(x=>x[1]);
+ const img=(id,l)=>{const d=PIMG[k+'/'+id];return d?`<p><b>${l}</b></p><img src="${E(d)}" alt="" style="max-width:100%;border-radius:8px">`:''};
+ return `<div style="margin:8px 0"><p>${m?'<b class="pos">✅ Déjà enregistré dans l’application</b>':'<b class="neg">🆕 Nouvelle personne</b>'}</p>${rows.map(([l,x])=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><small>${l}</small><b class="nm" style="font-size:1em;overflow-wrap:anywhere">${E(x)}</b></div>`).join('')}${img('id'+r.id,'🪪 Pièce d’identité')}${r.rc&&!String(r.rc).startsWith('honneur')?img(r.rc,'🧾 Reçu de paiement'):''}</div>`}
+function pendOpen(el,k,id){OPEN['pd'+id]=el.open;const r=(PEND[k]||[]).find(x=>x.id==id);if(!el.open||!r||!F||!F.get)return;
+ ['id'+r.id,r.rc&&!String(r.rc).startsWith('honneur')?String(r.rc):''].filter(x=>x&&PIMG[k+'/'+x]===undefined).forEach(x=>{PIMG[k+'/'+x]='';F.get('signup/'+k+'/receipts/'+x).then(d=>{if(d&&String(d.d).startsWith('data:image')){PIMG[k+'/'+x]=d.d;pendDraw()}}).catch(()=>{delete PIMG[k+'/'+x]})})}
 function pendDraw(){let b=$('pend');if(!b){b=document.createElement('div');b.id='pend';$('app').before(b)}
  const l=me&&me.r=='boss'&&!me.dg&&!JN?Object.entries(PEND).flatMap(([k,v])=>{const t=D.t.find(y=>y.inv==k&&!y.arc);return t?v.map(r=>({k,t,r})):[]}):[];
- l.sort((a,b)=>a.r.at-b.r.at);const h=l.length?`<div class="box"><h2>🕓 Demandes d’inscription : ${l.length}</h2>${l.map(({k,t,r})=>`<div style="padding:8px 0;border-bottom:1px solid rgba(201,162,75,.3)"><span class="nm">${E(pendName(r))}</span><small style="display:block">${E([t.n,r.ph,r.room].filter(Boolean).join(' · '))}</small>${r.col=='wait'?`<small style="display:block"><b>⏳ Liste d’attente</b> · ${Number((t.reg||{}).places)>persons(t)?'<span class="pos">✅ Une place est libre</span>':'<span class="neg">Activité complète</span>'}</small>`:''}<div style="display:flex;gap:8px"><button onclick="regOk('${E(k)}','${E(r.id)}')">✅ Accepter</button><button class="line" onclick="regNo('${E(k)}','${E(r.id)}')">✖ Annuler</button></div></div>`).join('')}</div>`:'';
+ l.sort((a,b)=>a.r.at-b.r.at);const h=l.length?`<div class="box"><h2>🕓 Demandes d’inscription : ${l.length}</h2>${l.map(({k,t,r})=>`<details ${OPEN['pd'+r.id]?'open':''} ontoggle="pendOpen(this,'${E(k)}','${E(r.id)}')" style="padding:8px 0;border-bottom:1px solid rgba(201,162,75,.3)"><summary><span class="nm">${E(pendName(r))}</span><small style="display:block">${E(t.n)}</small>${r.col=='wait'?`<small style="display:block"><b>⏳ Liste d’attente</b> · ${Number((t.reg||{}).places)>persons(t)?'<span class="pos">✅ Une place est libre</span>':'<span class="neg">Activité complète</span>'}</small>`:''}</summary>${pendInfo(k,r)}<div style="display:flex;gap:8px"><button onclick="regOk('${E(k)}','${E(r.id)}')">✅ Accepter</button><button class="line" onclick="regNo('${E(k)}','${E(r.id)}')">✖ Annuler</button></div></details>`).join('')}</div>`:'';
  if(b.innerHTML!=h)b.innerHTML=h}
 const pendTake=(k,id)=>{const r=(PEND[k]||[]).find(x=>x.id==id);if(r)PEND[k]=PEND[k].filter(x=>x!=r);return r};
 function regOk(k,id){if((PEND[k]||[]).some(x=>x.id==id&&x.col=='wait'))return waitOk(k,id);const r=pendTake(k,id);if(r)enrol(k,[r]);pendDraw()}
@@ -1530,6 +1537,14 @@ Nombre complet|العدد مكتمل|Full
 Nombre non complet|العدد غير مكتمل|Not full yet
 Inscriptions terminées|انتهى التسجيل|Registration over
 Inscriptions closes|التسجيل مغلق|Registration closed
+🕓 Demandes d’inscription|🕓 طلبات التسجيل|🕓 Registration requests
+✅ Déjà enregistré dans l’application|✅ مسجل سابقا بالتطبيق|✅ Already in the app
+🆕 Nouvelle personne|🆕 شخص جديد|🆕 New person
+Reçue le|تاريخ الطلب|Received on
+Inscrit par|سجله|Registered by
+Accompagnant|المرافق|Companion
+🪪 Pièce d’identité|🪪 وثيقة الهوية|🪪 ID document
+🧾 Reçu de paiement|🧾 وصل الأداء|🧾 Payment receipt
 La liste sera affichée après validation.|تظهر اللائحة بعد المصادقة.|The list appears after validation.
 Vous êtes déjà inscrit(e) ✅|أنتم مسجلون من قبل ✅|You are already registered ✅
 Déjà membre ? Inscription rapide|عضو مسجل؟ تسجيل سريع|Already a member? Quick registration
