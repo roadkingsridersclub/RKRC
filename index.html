@@ -1329,7 +1329,7 @@ const wordText=t=>t.word!=null?t.word:WORDS[wordIdx(t)](t.n)+`\n\n✍️ *Le Pr�
 const wordBox=t=>me.r!='boss'?'':`<div class="box"><b>💬 Mot de remerciement à tous</b><textarea rows="7" style="width:100%;box-sizing:border-box;font:inherit;background:transparent;color:inherit;border:1px solid;border-radius:8px;padding:8px" aria-label="Mot de remerciement" oninput="wordSet('${t.id}',this.value)" onchange="save()">${E(wordText(t))}</textarea><button onclick="window.open('https://wa.me/?text='+encodeURIComponent(this.parentNode.querySelector('textarea').value),'_blank')">📲 Envoyer au groupe</button><button class="line" onclick="wordNext('${t.id}')">🔄 Autre formulation</button></div>`;
 function wordSet(id,v){const t=D.t.find(x=>x.id==id);if(t)t.word=v}
 function wordNext(id){const t=D.t.find(x=>x.id==id);if(!t)return;t.wk=(t.wk||0)+1;delete t.word;save();draw()}
-const GROUPS=[['💸','Dépenses',[['ops','Dépenses']]],['📊','Bilan',[['rep','Bilan']]],['🏦','Caisse',[['cx','Caisse'],['stock','Boutique']]],['🏍️','Sorties',[['trips','Liste'],['reg','Inscription'],['sp','Annuel'],['arc','Archives']]],['👥','Membres',[['mem','Liste'],['adh','Adhésions'],['av','Sanctions'],['fid','Fidélité']]],['📄','Documents',[['doc','Documents']]]];
+const GROUPS=[['💸','Dépenses',[['ops','Dépenses']]],['📊','Bilan',[['rep','Bilan']]],['🏦','Caisse',[['cx','Caisse'],['stock','Boutique']]],['🏍️','Activités',[['trips','Liste'],['reg','Inscription'],['sp','Annuel'],['arc','Archives']]],['👥','Membres',[['mem','Liste'],['adh','Adhésions'],['av','Sanctions'],['fid','Fidélité']]],['📄','Documents',[['doc','Documents']]]];
 function go(k){tab=k;msg='';draw();scrollTo(0,0)}
 function lastTab(def){let t='';try{t=localStorage.rkrcTab||''}catch(e){}return t&&(D.cur||!['ops','rep','reg'].includes(t))?t:def}
 function draw(){drawAll();if(me&&me.dg)dgView()}
@@ -1362,7 +1362,7 @@ function drawAll(){if(me&&me.r=='boss'&&!me.dg)try{localStorage.rkrcTab=tab}catc
  else if(tab=='stock'){h+='<h2>Boutique du club</h2>'+stBox()}
  else if(tab=='cx'){h+='<h2>Caisse du club</h2>'+cxBox()}
  else if(tab=='adh'){h+='<h2>Adhésions</h2>'+adhBox()}
- else if(tab=='trips'){h+='<h2>Sorties</h2>';if(can())h+=oldBox('trips')+`<div class="box"><input id="n" placeholder="Nom de la sortie (ex. Ifrane)"><label>Type d’activité<select id="ty" onchange="$('mt').hidden=this.value!='Réunion'">${TYPES.map(x=>`<option>${x}</option>`).join('')}</select></label><div id="mt" hidden><label>Date de la réunion<input id="mdu" type="date"></label><label>Heure de la réunion<input id="mhr" type="time"></label><label>Lieu de la réunion<input id="mli" maxlength="100"></label></div><input placeholder="Chercher : premières lettres du nom" oninput="filt(this.value)"><div>Participants :<br>${checks('tp',D.m.filter(x=>!isOff(x)).map(x=>x.id))}</div>${me.dg?'':ptsForm(lyCfg().d,lyCfg().m)}<button onclick="act('trip')">Créer la sortie</button></div>`;
+ else if(tab=='trips'){h+='<h2>Activités</h2>';if(can())h+=oldBox('trips')+`<div class="box"><input id="n" placeholder="Nom de l’activité (ex. Ifrane)"><label>Type d’activité<select id="ty" onchange="$('mt').hidden=this.value!='Réunion'">${TYPES.map(x=>`<option>${x}</option>`).join('')}</select></label><div id="mt" hidden><label>Date de la réunion<input id="mdu" type="date"></label><label>Heure de la réunion<input id="mhr" type="time"></label><label>Lieu de la réunion<input id="mli" maxlength="100"></label></div><input placeholder="Chercher : premières lettres du nom" oninput="filt(this.value)"><div>Participants :<br>${checks('tp',D.m.filter(x=>!isOff(x)).map(x=>x.id))}</div>${me.dg?'':ptsForm(lyCfg().d,lyCfg().m)}<button onclick="act('trip')">Créer l’activité</button></div>`;
   h+=D.t.filter(x=>!x.arc&&(can()||x.p.includes(me.id))).reverse().map(x=>`<button class="line" onclick="act('open','${x.id}')">${x.ty?E(x.ty)+' : ':''}${E(x.n)} (${x.p.length} participants)</button>${me.r=='boss'&&!me.dg?trEditBox(x):''}`).join('')}
  else if(tab=='doc'&&me.r=='boss'){h+=statBox()+'<h2>Documents officiels</h2>';h+=D.t.length?`<div class="box"><label>Sortie<select onchange="D.cur=this.value;save();draw()"><option value="">— Choisir la sortie —</option>${D.t.map(x=>`<option value="${x.id}" ${x.id==D.cur?'selected':''}>${E(x.n)}</option>`).join('')}</select></label></div>${t?`<div class="box">${listBox(t)}</div>`:''}`:'<div class="box">Créez d’abord une sortie dans la page « Sorties ».</div>'}
  else if(tab=='arc')h+=archives();
@@ -1483,6 +1483,9 @@ Ex. : AB123456|مثلا: AB123456|E.g. AB123456
 Bilan|الحصيلة|Summary
 Caisse|الصندوق|Treasury
 Sorties|الخرجات|Trips
+Activités|الأنشطة|Activities
+Nom de l’activité (ex. Ifrane)|اسم النشاط (مثلا إفران)|Activity name (e.g. Ifrane)
+Créer l’activité|إنشاء النشاط|Create activity
 Membres|الأعضاء|Members
 Documents|الوثائق|Documents
 Boutique|المتجر|Shop
