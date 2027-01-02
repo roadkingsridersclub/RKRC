@@ -427,7 +427,7 @@ const A={
  decl(id,ok){if(me.r!='boss')return 'Réservé au président';const t=trip(),x=(t.dec||[]).find(y=>y.id==id);if(!x)return;if(+ok)t.x.push({id:x.id,k:'d',s:1,a:x.a,from:x.from,to:x.to,d:x.d});t.dec=t.dec.filter(y=>y.id!=id)},
  arcback(id){if(me.r!='boss'||me.dg)return 'Réservé au président';const t=D.t.find(y=>y.id==id&&y.arc);if(!t)return;delete t.arc;delete t.g;D.cur=t.id;tab='ops'},
  arcdel(id){if(me.r!='boss'||me.dg)return 'Réservé au président';const t=D.t.find(y=>y.id==id&&y.arc);if(!t)return;jDrop(t.x);Object.values(t.ac||{}).forEach(p=>drop_(t,p));Object.keys(t.pc||{}).forEach(i=>unpoint(t,i));D.t=D.t.filter(x=>x!=t);t.p.forEach(i=>{const m=D.m.find(x=>x.id==i);if(m)delete m.back});if(D.cur==id)D.cur=(D.t.filter(y=>!y.arc).pop()||{}).id||null;setTimeout(()=>alertBox('Activité supprimée définitivement ✅'),50)},
- archive(){if(me.r!='boss'||me.dg)return 'Réservé au président';trip().arc=Date.now();delete trip().pic;D.cur=(D.t.filter(y=>!y.arc).pop()||{}).id||null;tab='arc'},
+ archive(){if(me.r!='boss'||me.dg)return 'Réservé au président';trip().arc=Date.now();D.cur=(D.t.filter(y=>!y.arc).pop()||{}).id||null;tab='arc'},
  reopen(i){if(me.r!='boss'||me.dg)return 'Réservé au président';delete D.t.find(x=>x.id==i).arc;D.cur=i;tab='ops'},
  rm(i){if(me.r!='boss'||me.dg)return 'Réservé au président';const m=D.m.find(x=>x.id==i);if(!m||m.r=='boss')return 'Impossible de supprimer le président';if(m.esp&&!D.t.some(t=>t.x.some(x=>uses(x,i))))F.del('access/'+m.esp).catch(fail);const busy=D.t.filter(t=>t.x.some(x=>uses(x,i)));if(busy.length)return 'Ce membre a des opérations dans : '+busy.map(t=>t.n).join(', ')+'. Supprimez-les d’abord.';D.t.forEach(t=>{t.p=t.p.filter(p=>p!=i);if(t.cs)t.cs=t.cs.filter(p=>p!=i);if(t.c==i)delete t.c;if(t.pass)delete t.pass[i];if(t.inv&&!t.arc)unlock(t.inv,m).catch(()=>alertBox('⚠️ Réinscription non libérée : vérifiez la connexion'))});if(m.idk)F.del('justif/'+m.idk).catch(()=>{});D.m=D.m.filter(x=>x.id!=i);dgs().filter(x=>x.m==i).forEach(dropDg);if(D.dg)D.dg=dgs().filter(x=>x.m!=i);if(who==i)who=''},
  paid(v){if(me.r!='boss')return 'Réservé au président';const[from,to,a]=v.split('|');if(!calc(trip()).T.some(x=>x[0]==from&&x[1]==to&&x[2]==+a))return 'Cette dette est déjà réglée';trip().x.push({k:'d',s:1,a:+a,from,to,d:Date.now()})},
@@ -904,8 +904,8 @@ const jId=()=>rnd(20,'abcdefghijklmnopqrstuvwxyz0123456789');
 const jids=x=>String((x&&x.j)||'').split(',').filter(Boolean);
 const jState=()=>JL.map((d,k)=>`<span class="ck">✓ Reçu ${k+1} <button type="button" class="sm line" onclick="JL.splice(${k},1);$('js_ok').innerHTML=jState()">Retirer</button></span>`).join('');
 const jInput=()=>`<label class="jf">📎 Justificatifs (facultatif : une ou plusieurs photos)<input type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="pickJ(this)"></label><div id="js_ok" class="pos">${jState()}</div>`;
-const shrink=(file,side=1400,cap=400000)=>new Promise((ok,no)=>{const url=URL.createObjectURL(file),img=new Image();
- img.onload=()=>{let max=side,q=.7,out='';for(let n=0;n<6;n++){const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k)||1;c.height=Math.round(img.height*k)||1;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);if(out.length<cap)break;max*=.8;q-=.07}
+const shrink=file=>new Promise((ok,no)=>{const url=URL.createObjectURL(file),img=new Image();
+ img.onload=()=>{let max=1400,q=.7,out='';for(let n=0;n<6;n++){const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k)||1;c.height=Math.round(img.height*k)||1;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);if(out.length<400000)break;max*=.8;q-=.07}
   URL.revokeObjectURL(url);out.length<650000?ok(out):no('Image trop lourde')};
  img.onerror=()=>{URL.revokeObjectURL(url);no('Photo non lisible (format .heic ?) : prenez-la avec « Appareil photo », ou envoyez une capture d’écran de la photo')};img.src=url});
 async function pickJ(el){for(const file of[...el.files]){if(JL.length>=6){alertBox('6 justificatifs au maximum');break}try{JL.push(await shrink(file))}catch(e){alertBox(e)}}el.value='';const o=$('js_ok');if(o)o.innerHTML=jState()}
@@ -969,7 +969,7 @@ const whenOf=t=>{const d=t.doc||{};return d.du?d.du+'T'+(d.hd||d.hr||'00:00'):''
 const tripCd=t=>cdBox((t.reg||{}).lim,whenOf(t),Number((t.reg||{}).places)||0,persons(t));
 function cdTop(){if(!me||JN||SP||loading||!['ops','rep','reg'].includes(tab))return;const t=trip();if(!t||t.arc||$('cdtop'))return;const h=tripCd(t);if(h)$('app').insertAdjacentHTML('afterbegin',`<div id="cdtop">${h}</div>`)}
 setInterval(()=>document.querySelectorAll('[data-cd]').forEach(el=>{el.textContent=cdLeft(el.dataset.cd)||'00:00:00'}),1000);
-const signDoc=t=>{const r=t.reg||{},o={pic:t.pic||'',grp:t.grpOn&&t.grp||'',when:whenOf(t),list:regMem(t).map(m=>m.n).filter(Boolean),lp:regMem(t).filter(m=>m.n).map(m=>lyOf(m).total),n:t.n,pr:r.pr||{},acc:r.acc||'',lim:r.lim||'',places:r.places||0,ask:r.ask||[],day:!!r.day,stays:r.stays||[],oth:r.oth||[],tent:r.tent||0,booked:persons(t),cond:r.cond||'',newOn:!!(D.adh&&D.adh.on),vipFree:!!t.vipFree,ctl:!r.noctl,others:r.noctl?[]:D.t.filter(o=>o!=t&&!o.arc&&o.inv).map(o=>o.inv),madh:!r.noctl&&D.adh&&(D.adh.on||D.adh.renOn)?D.adh.inv:'',must:!r.noctl&&D.adh&&D.adh.must?D.adh.year:0,renOn:!!(D.adh&&D.adh.renOn),ty:t.ty||'',rec:!!r.rec,wa:r.rec?r.wa||'':''};EXTRA.forEach(([k])=>o[k]=r[k]||'');const d=docOf(t);o.rdv=meet(d);o.per=period(d);o.dest=d.lieu||'';return o};
+const signDoc=t=>{const r=t.reg||{},o={grp:t.grpOn&&t.grp||'',when:whenOf(t),list:regMem(t).map(m=>m.n).filter(Boolean),lp:regMem(t).filter(m=>m.n).map(m=>lyOf(m).total),n:t.n,pr:r.pr||{},acc:r.acc||'',lim:r.lim||'',places:r.places||0,ask:r.ask||[],day:!!r.day,stays:r.stays||[],oth:r.oth||[],tent:r.tent||0,booked:persons(t),cond:r.cond||'',newOn:!!(D.adh&&D.adh.on),vipFree:!!t.vipFree,ctl:!r.noctl,others:r.noctl?[]:D.t.filter(o=>o!=t&&!o.arc&&o.inv).map(o=>o.inv),madh:!r.noctl&&D.adh&&(D.adh.on||D.adh.renOn)?D.adh.inv:'',must:!r.noctl&&D.adh&&D.adh.must?D.adh.year:0,renOn:!!(D.adh&&D.adh.renOn),ty:t.ty||'',rec:!!r.rec,wa:r.rec?r.wa||'':''};EXTRA.forEach(([k])=>o[k]=r[k]||'');const d=docOf(t);o.rdv=meet(d);o.per=period(d);o.dest=d.lieu||'';return o};
 const frDay=v=>v.split('-').reverse().join('/');
 const stayRow=(x={})=>`<div class="stay" style="display:flex;gap:8px"><input class="sn" inputmode="numeric" placeholder="Nuits" value="${x.n||''}" style="width:80px;flex:none"><input class="sl" maxlength="80" placeholder="Lieu / hôtel de ces nuits" value="${E(x.l||'')}" style="flex:1;min-width:0"></div>`;
 function durSync(){const d=$('rdur').value;$('rstays').hidden=d!='nights';$('rrooms').hidden=d=='day';$('rday').hidden=d!='day'}
@@ -1352,15 +1352,7 @@ async function showImg(path,miss){let v;try{v=await F.get(path)}catch(e){}if(!v)
  const old=$('jv');if(old)old.remove();const o=document.createElement('div');o.id='jv';o.style.cssText='position:fixed;inset:0;background:#140a0a;overflow:auto;padding:16px;z-index:50';
  const x=document.createElement('button');x.textContent='Fermer';x.onclick=()=>o.remove();const img=document.createElement('img');img.src=v.d;img.alt='Reçu de virement';img.style.cssText='width:100%;margin:10px 0';const a=document.createElement('a');a.className='btn';a.href=v.d;a.download='recu-RKRC.jpg';a.textContent='Télécharger';o.append(x,img,a);document.body.appendChild(o)}
 function invBox(t){if(me.r!='boss'||me.dg||t.arc)return '';
- return bookBox(t)+cvBox(t)+linkBox(t)+grpBox(t)+passBox(t)+regBox(t)}
-const cvTag=d=>`<img class="cvpic" src="${E(d)}" alt="" style="display:block;width:100%;border-radius:12px;border:1px solid #c9a24b;margin:6px 0">`;
-let CVS=null;
-const cvBar=t=>{const x=CVS&&CVS.t==t.id?CVS:null;return x?`<b class="${x.err?'neg':x.p==100?'pos':''}">${E(x.m)}</b> <b dir="ltr">${x.err?x.ko||'':x.p+' %'+(x.ko||'')}</b><div style="height:10px;border:1px solid #c9a24b;border-radius:99px;overflow:hidden;margin:4px 0"><div style="height:100%;width:${x.p}%;background:#e0b552"></div></div>`:''};
-const cvWait=p=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no('Pas de réponse : fermez la page, rouvrez-la et réessayez'),window.CVMS||30000))]);
-function cvStep(t,p,m,err,ko){CVS={t:t.id,p,m,err,ko};const e=$('cvst');if(e)e.innerHTML=cvBar(t)}
-function cvBox(t){return `<div class="box"><b>🖼️ Photo de l’activité</b><br><small>Elle s’affiche en haut de la page d’inscription.</small><br>${t.pic?cvTag(t.pic):''}<label>${t.pic?'Changer la photo':'Choisir une photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onchange="cvSet(this)"></label><div id="cvst" role="status">${cvBar(t)}</div>${t.pic?'<button class="line" onclick="cvDel()">Retirer la photo</button>':''}</div>`}
-async function cvSet(el){const t=trip(),file=el.files[0];if(!file||!t||me.r!='boss'||me.dg)return;const old=!!t.pic;if(CVS&&CVS.t==t.id&&CVS.p<100&&!CVS.err)return;try{cvStep(t,10,'Préparation de la photo…');const d=await shrink(file,700,40000),ko=' · '+Math.round(d.length/1024)+' Ko',x=D.t.find(y=>y.id==t.id);if(d.length>80000||JSON.stringify(D).length-(x.pic||'').length+d.length>850000)return cvStep(t,0,'Trop de photos : retirez celle d’une ancienne activité',1,ko);cvStep(t,40,'Envoi en cours, ne fermez pas la page…',0,ko);x.pic=d;local();await cvWait(push());CVS={t:t.id,p:100,m:old?'✅ Photo changée':'✅ Photo enregistrée',ko};draw()}catch(e){cvStep(t,0,typeof e=='string'?e:'Photo non enregistrée : vérifiez la connexion',1,CVS&&CVS.ko)}}
-function cvDel(){const t=trip();if(!t||me.r!='boss'||me.dg)return;delete t.pic;CVS={t:t.id,p:100,m:'✅ Photo retirée'};save();draw()}
+ return bookBox(t)+linkBox(t)+grpBox(t)+passBox(t)+regBox(t)}
 const grpOk=v=>/^https:\/\/chat\.whatsapp\.com\/[\w-]+/.test(v||'');
 function grpBox(t){const l=t.p.map(i=>D.m.find(m=>m.id==i)).filter(m=>m&&m.r!='boss'&&m.ph);
  return `<div class="box"><b>💬 Groupe WhatsApp de l’activité</b><br><small>Créez le groupe dans WhatsApp, puis collez ici son « lien d’invitation ».</small><input id="wg" inputmode="url" autocomplete="off" placeholder="https://chat.whatsapp.com/…" value="${E(t.grp||'')}"><button onclick="act('grp')">Enregistrer le lien du groupe</button>${grpOk(t.grp)?`<p style="text-align:center">${t.grpOn?'✅ Bouton activé : visible pour les inscrits':'⛔ Bouton désactivé : invisible pour les inscrits'}</p><button class="${t.grpOn?'line':''}" onclick="act('grpOn')">${t.grpOn?'Désactiver le bouton':'Activer le bouton'}</button>`:''}${grpOk(t.grp)&&l.length?`<p><small>Envoyer le lien à un inscrit :</small></p>${l.map(m=>link(wa(m.ph,`🏍️ *RKRC — ${t.n}*\n\nRejoignez le groupe WhatsApp de l’activité :\n${t.grp}`),'📲 '+E(m.n),'sm line')).join('')}`:''}</div>`}
@@ -1442,7 +1434,7 @@ function dgView(){const a=$('app');a.querySelectorAll('[onclick],[onchange]').fo
 function drawAll(){if(me&&me.r=='boss'&&!me.dg)try{localStorage.rkrcTab=tab}catch(e){}autoNames();const a=$('app'),nv=$('nav'),note=msg?`<p class="neg" role="alert">${msg}</p>`:'';if(CLOSED){a.innerHTML=DONE;return}nv.hidden=!me;$('hd').className=me?'small':'';
  if(TRZ){nv.hidden=true;a.innerHTML=trPage();return}
  if(SP){nv.hidden=true;a.innerHTML=spPage();return}
- if(JN){a.innerHTML=joinPage();if(!loading&&invite&&invite.pic&&!invite.adh&&!invite.upd&&!invite.bur)a.insertAdjacentHTML('afterbegin',cvTag(invite.pic));adhKind();passFill();preFill();if($('jvt'))vehSync();if($('jq'))qSync();kwApply();return}
+ if(JN){a.innerHTML=joinPage();adhKind();passFill();preFill();if($('jvt'))vehSync();if($('jq'))qSync();kwApply();return}
  watchInv();adhSync();blSync();upSync();lyInit();spSync();
  if(!me&&loading){a.innerHTML='<div class="box">Chargement…</div>';return}
  if(CODE){a.innerHTML=guest();return}
@@ -1589,20 +1581,6 @@ Mes informations|معلوماتي|My details
 Points après la première activité|النقط بعد أول نشاط|Points after first activity
 Points à l’inscription|النقط عند التسجيل|Points on sign-up
 👥 Participants|👥 المشاركون|👥 Participants
-Photo de l’activité|صورة النشاط|Activity photo
-Elle s’affiche en haut de la page d’inscription.|تظهر أعلى صفحة التسجيل.|Shown at the top of the registration page.
-Changer la photo|تغيير الصورة|Change the photo
-Choisir une photo|اختيار صورة|Choose a photo
-Retirer la photo|حذف الصورة|Remove the photo
-Photo enregistrée|تم حفظ الصورة|Photo saved
-Photo changée|تم تغيير الصورة|Photo changed
-Photo retirée|تم حذف الصورة|Photo removed
-Trop de photos : retirez celle d’une ancienne activité|الصور كثيرة: احذفوا صورة نشاط قديم|Too many photos: remove one from an old activity
-Pas de réponse : fermez la page, rouvrez-la et réessayez|لا يوجد رد: أغلقوا الصفحة ثم افتحوها وأعيدوا المحاولة|No answer: close the page, reopen it and try again
-Préparation de la photo…|جاري تحضير الصورة…|Preparing the photo…
-Envoi en cours, ne fermez pas la page…|جاري الإرسال، لا تغلقوا الصفحة…|Sending, do not close the page…
-Publication sur la page d’inscription…|جاري النشر في صفحة التسجيل…|Publishing on the registration page…
-Photo non enregistrée : vérifiez la connexion|لم تحفظ الصورة: تحققوا من الاتصال|Photo not saved: check the connection
 La liste sera affichée après validation.|تظهر اللائحة بعد المصادقة.|The list appears after validation.
 Vous êtes déjà inscrit(e) ✅|أنتم مسجلون من قبل ✅|You are already registered ✅
 Déjà membre ? Inscription rapide|عضو مسجل؟ تسجيل سريع|Already a member? Quick registration
