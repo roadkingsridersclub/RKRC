@@ -904,8 +904,8 @@ const jId=()=>rnd(20,'abcdefghijklmnopqrstuvwxyz0123456789');
 const jids=x=>String((x&&x.j)||'').split(',').filter(Boolean);
 const jState=()=>JL.map((d,k)=>`<span class="ck">✓ Reçu ${k+1} <button type="button" class="sm line" onclick="JL.splice(${k},1);$('js_ok').innerHTML=jState()">Retirer</button></span>`).join('');
 const jInput=()=>`<label class="jf">📎 Justificatifs (facultatif : une ou plusieurs photos)<input type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="pickJ(this)"></label><div id="js_ok" class="pos">${jState()}</div>`;
-const shrink=file=>new Promise((ok,no)=>{const url=URL.createObjectURL(file),img=new Image();
- img.onload=()=>{let max=1400,q=.7,out='';for(let n=0;n<6;n++){const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k)||1;c.height=Math.round(img.height*k)||1;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);if(out.length<400000)break;max*=.8;q-=.07}
+const shrink=(file,side=1400,cap=400000)=>new Promise((ok,no)=>{const url=URL.createObjectURL(file),img=new Image();
+ img.onload=()=>{let max=side,q=.7,out='';for(let n=0;n<6;n++){const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k)||1;c.height=Math.round(img.height*k)||1;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);if(out.length<cap)break;max*=.8;q-=.07}
   URL.revokeObjectURL(url);out.length<650000?ok(out):no('Image trop lourde')};
  img.onerror=()=>{URL.revokeObjectURL(url);no('Photo non lisible (format .heic ?) : prenez-la avec « Appareil photo », ou envoyez une capture d’écran de la photo')};img.src=url});
 async function pickJ(el){for(const file of[...el.files]){if(JL.length>=6){alertBox('6 justificatifs au maximum');break}try{JL.push(await shrink(file))}catch(e){alertBox(e)}}el.value='';const o=$('js_ok');if(o)o.innerHTML=jState()}
@@ -1358,9 +1358,10 @@ function cvImg(id,path){if(!(id in CV)){CV[id]='';F.get(path).then(x=>{if(!x||!x
  return `<img data-cv="${E(id)}" alt="" style="display:block;width:100%;border-radius:12px;border:1px solid #c9a24b;margin:6px 0" ${CV[id]?`src="${E(CV[id])}"`:'hidden'}>`}
 let CVS=null;
 const cvBar=t=>{const x=CVS&&CVS.t==t.id?CVS:null;return x?`<b class="${x.err?'neg':x.p==100?'pos':''}">${E(x.m)}</b> <b dir="ltr">${x.err?'':x.p+' %'}</b><div style="height:10px;border:1px solid #c9a24b;border-radius:99px;overflow:hidden;margin:4px 0"><div style="height:100%;width:${x.p}%;background:#e0b552"></div></div>`:''};
+const cvWait=p=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no('Pas de réponse : fermez la page, rouvrez-la et réessayez'),window.CVMS||30000))]);
 function cvStep(t,p,m,err){CVS={t:t.id,p,m,err};const e=$('cvst');if(e)e.innerHTML=cvBar(t)}
-function cvBox(t){return `<div class="box"><b>🖼️ Photo de l’activité</b><br><small>Elle s’affiche en haut de la page d’inscription.</small>${t.img?cvImg(t.img,'justif/'+t.img):''}<label>${t.img?'Changer la photo':'Choisir une photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onchange="cvSet(this)"></label><div id="cvst" role="status">${cvBar(t)}</div>${t.img?'<button class="line" onclick="cvDel()">Retirer la photo</button>':''}</div>`}
-async function cvSet(el){const t=trip(),file=el.files[0];if(!file||!t||me.r!='boss'||me.dg)return;const old=!!t.img;if(CVS&&CVS.t==t.id&&CVS.p<100&&!CVS.err)return;try{cvStep(t,10,'Préparation de la photo…');const d=await shrink(file),id='cv'+jId();cvStep(t,40,'Envoi en cours, ne fermez pas la page…');await F.set('justif/'+id,{d,at:Date.now()});cvStep(t,75,'Publication sur la page d’inscription…');if(t.inv)await F.set('signup/'+t.inv+'/chk/'+id,{d});cvFree(t);CV[id]=d;const x=D.t.find(y=>y.id==t.id);x.img=id;CVS={t:t.id,p:100,m:old?'✅ Photo changée':'✅ Photo enregistrée'};save();draw()}catch(e){cvStep(t,0,typeof e=='string'?e:'Photo non enregistrée : vérifiez la connexion',1)}}
+function cvBox(t){return `<div class="box"><b>🖼️ Photo de l’activité</b><br><small>Elle s’affiche en haut de la page d’inscription.</small><br>${t.img?cvImg(t.img,'justif/'+t.img):''}<label>${t.img?'Changer la photo':'Choisir une photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onchange="cvSet(this)"></label><div id="cvst" role="status">${cvBar(t)}</div>${t.img?'<button class="line" onclick="cvDel()">Retirer la photo</button>':''}</div>`}
+async function cvSet(el){const t=trip(),file=el.files[0];if(!file||!t||me.r!='boss'||me.dg)return;const old=!!t.img;if(CVS&&CVS.t==t.id&&CVS.p<100&&!CVS.err)return;try{cvStep(t,10,'Préparation de la photo…');const d=await shrink(file,1000,160000),id='cv'+jId();cvStep(t,40,'Envoi en cours, ne fermez pas la page…');await cvWait(F.set('justif/'+id,{d,at:Date.now()}));cvStep(t,75,'Publication sur la page d’inscription…');if(t.inv)await cvWait(F.set('signup/'+t.inv+'/chk/'+id,{d}));cvFree(t);CV[id]=d;const x=D.t.find(y=>y.id==t.id);x.img=id;CVS={t:t.id,p:100,m:old?'✅ Photo changée':'✅ Photo enregistrée'};save();draw()}catch(e){cvStep(t,0,typeof e=='string'?e:'Photo non enregistrée : vérifiez la connexion',1)}}
 function cvFree(t){if(!t.img)return;F.del('justif/'+t.img).catch(()=>{});if(t.inv)F.del('signup/'+t.inv+'/chk/'+t.img).catch(()=>{})}
 function cvDel(){const t=trip();if(!t||me.r!='boss'||me.dg)return;cvFree(t);delete t.img;CVS={t:t.id,p:100,m:'✅ Photo retirée'};save();draw()}
 async function cvPub(k,id){try{const p='signup/'+k+'/chk/'+id;if(await F.get(p))return;const x=await F.get('justif/'+id);if(x)await F.set(p,{d:x.d})}catch(e){}}
@@ -1600,6 +1601,7 @@ Retirer la photo|حذف الصورة|Remove the photo
 Photo enregistrée|تم حفظ الصورة|Photo saved
 Photo changée|تم تغيير الصورة|Photo changed
 Photo retirée|تم حذف الصورة|Photo removed
+Pas de réponse : fermez la page, rouvrez-la et réessayez|لا يوجد رد: أغلقوا الصفحة ثم افتحوها وأعيدوا المحاولة|No answer: close the page, reopen it and try again
 Préparation de la photo…|جاري تحضير الصورة…|Preparing the photo…
 Envoi en cours, ne fermez pas la page…|جاري الإرسال، لا تغلقوا الصفحة…|Sending, do not close the page…
 Publication sur la page d’inscription…|جاري النشر في صفحة التسجيل…|Publishing on the registration page…
