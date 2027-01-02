@@ -83,7 +83,9 @@ function nmFix(){const b=D.m.find(m=>m.r=='boss');if(!b||b.nmf||me.dg)return;con
 function autoNames(){if(!me||me.r!='boss'||!D||!D.m)return;nmFix();{const b=D.m.find(m=>m.r=='boss');if(b&&b.cx&&b.cx.some(e=>!cxAlive(e)))b.cx=b.cx.filter(cxAlive)}const base=v=>String(v||'').replace(/ \d+$/,'').toLowerCase();D.m.forEach(m=>{if(m.r=='boss'&&!m.au)return;const full=String(m.full||m.n||'').trim(),w=full.split(/\s+/);if(w.length<2)return;if(!(m.n==m.au||base(m.n)==full.toLowerCase()||base(m.n)==w[0].toLowerCase()))return;let [nom,pre]=nmParts(full,!m.civ);if(m.sw)[nom,pre]=[pre,nom];const free=v=>!D.m.some(x=>x!=m&&String(x.n).toLowerCase()==v.toLowerCase());let v='';for(let k=1;k<=nom.length&&!v;k++){const p=nom.slice(0,k),c=p[0].toUpperCase()+p.slice(1).toLowerCase()+'.'+titre(pre.toLowerCase());if(free(c))v=c}m.full=full;m.n=m.au=v||full})}
 function nmBox(){if(me.r!='boss'||me.dg)return '';const l=D.m.filter(m=>String(m.full||'').trim().split(/\s+/).length>1);return `<details class="box" ${OPEN.nm?'open':''} ontoggle="OPEN.nm=this.open"><summary><b>🔤 Noms courts : initiale du Nom + Prénom</b></summary><small style="display:block">Un nom est à l’envers ? Touchez ⇄.</small>${l.map(m=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0"><span><b>${E(m.n)}</b><br><small>${E(m.full)}</small></span><span style="display:flex;gap:6px"><button class="sm line" style="width:auto" onclick="act('nmSw','${m.id}')">⇄</button>${m.r!='boss'?`<button class="sm line neg" style="width:auto" aria-label="Supprimer" onclick="if(this.dataset.ok)act('rm','${m.id}');else{this.dataset.ok=1;this.textContent='Confirmer ?'}">🗑️</button>`:''}</span></div>`).join('')}</details>`}
 const save=()=>{autoNames();local();try{push().catch(()=>{})}catch(e){console.error(e);last='';alertBox('Non enregistré en ligne : '+String(e.message||e).slice(0,120))}};
-function receive(list){if(!me||!list.length)return;const used=[];let added=0;list.forEach(o=>{if(o.k=='md'||o.k=='mi'){const m=D.m.find(x=>x.esp&&x.esp==o.code),b=D.m.find(x=>x.r=='boss');if(!m)return;used.push(o);
+function logNew(x){const b=D.m.find(m=>m.r=='boss');if(b)b.log=[...(b.log||[]),{d:Date.now(),t:String(x).slice(0,140)}].slice(-80)}
+function logItem(o){let m=D.m.find(x=>x.esp&&x.esp==o.code),t;if(!m)D.t.forEach(y=>Object.keys(y.ac||{}).forEach(i=>{if(y.key+'-'+y.ac[i]==o.code){t=y;m=D.m.find(x=>x.id==i)}}));logNew([(o.k=='mi'?'✏️ ':o.k=='md'?'📥 ':'💸 ')+(m?m.full||m.n:'Membre'),o.k=='mi'?'Informations complétées':o.k=='md'?'Déclaration à valider':'Opération enregistrée',t&&t.n,Number(o.a)>0&&o.k!='mi'?f(o.a):''].filter(Boolean).join(' · '))}
+function receive(list){if(!me||!list.length)return;const used=[];let added=0;const one=o=>{if(o.k=='md'||o.k=='mi'){const m=D.m.find(x=>x.esp&&x.esp==o.code),b=D.m.find(x=>x.r=='boss');if(!m)return;used.push(o);
  if(o.k=='mi'){(Array.isArray(o.f)?o.f:[]).forEach(v=>{const [k,...r]=String(v).split('='),x=r.join('=').trim().slice(0,40);if(k=='full'&&m.r!='boss'){const v=r.join('=').replace(/\s+/g,' ').trim().slice(0,60);if(v.includes(' ')&&v!=m.full){m.full=m.n=m.au=v;added++}}else if(INF[k]&&x&&x!=m[k]&&(k!='ph'||phKey(x).length>=9)){m[k]=k=='cin'?x.toUpperCase():x;added++}})}
  else if(DCT[o.from]&&Number.isInteger(o.a)&&o.a>0&&!(b.decl||[]).some(x=>x.id==o.id)){const w=Array.isArray(o.f)&&D.m.some(x=>x.id==o.f[0])?o.f[0]:'';if(o.from=='dep'||o.from=='pre'||w){b.decl=[...(b.decl||[]),{id:o.id,m:m.id,t:o.from,w,l:String(o.l).slice(0,60),a:o.a,d:Number(o.d)||Date.now(),st:0}];added++}}return}
  let t,w;D.t.forEach(y=>Object.keys(y.ac||{}).forEach(i=>{if(y.key+'-'+y.ac[i]==o.code){t=y;w=i}}));
@@ -95,7 +97,7 @@ function receive(list){if(!me||!list.length)return;const used=[];let added=0;lis
   const before=t.x.length;
   if(o.k=='e'&&Array.isArray(o.f)&&o.f.length&&o.f.every(has))t.x.push({id:o.id,k:'e',l:String(o.l).slice(0,60),a:o.a,by:w,f:[...new Set(o.f)],d,...(/^[a-z0-9]{20}(,[a-z0-9]{20}){0,5}$/.test(o.j)?{j:o.j}:{})});
   else if(o.k=='p'&&has(o.from)&&Array.isArray(o.f)&&o.f.length&&o.f.every(i=>has(i)&&i!=o.from))t.x.push({id:o.id,k:'p',l:String(o.l).slice(0,60),a:o.a,from:o.from,f:[...new Set(o.f)],d,...(o.by?{by:w}:{})});
-  else if(o.k=='d'&&has(o.from))t.x.push({id:o.id,k:'d',a:o.a,from:o.from,to:w,d});if(t.x.length>before){used.push(o);added++}});
+  else if(o.k=='d'&&has(o.from))t.x.push({id:o.id,k:'d',a:o.a,from:o.from,to:w,d});if(t.x.length>before){used.push(o);added++}};list.forEach(o=>{const n0=added;one(o);if(added>n0)logItem(o)});
  if(added)alertBox('✅ '+added+' saisie(s) reçue(s) et enregistrée(s)');if(list.length>used.length)setTimeout(()=>alertBox('⚠️ '+(list.length-used.length)+' saisie(s) non prise(s) en compte'),3600);
  local();push().then(()=>used.forEach(o=>{F.del('inbox/'+o.id).catch(()=>{});F.del('rooms/'+String(o.code).split('-')[0]+'/feed/'+o.id).catch(()=>{})})).catch(()=>{});fresh()}
 const fresh=()=>{if(tab=='mem'&&em)return;const e=document.activeElement;if(!(e&&e.tagName=='INPUT'&&e.type!='checkbox'&&e.value))draw()};
@@ -118,7 +120,7 @@ const online=v=>Date.now()-v.at<3e5;
 function visBadge(m){if(me.r!='boss'||me.dg||m.r=='boss')return '';const k=[m.n,m.full].filter(Boolean).map(x=>String(x).toLowerCase()),v=VIS.find(x=>k.includes(x.n.replace(' (délégué)','').toLowerCase()));return `<p style="margin:4px 0"><small>${v&&online(v)?'🟢 Dans l’application':v?'⚪ Dernière visite '+visTime(v.at):'⚪ Pas encore entré'}</small></p>`}
 const visTime=v=>{const d=new Date(v),h=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});return d.toDateString()==new Date().toDateString()?'à '+h:'le '+d.toLocaleDateString('fr-FR')+' à '+h};
 const lastVis=l=>{const s=new Set;return l.filter(v=>{const k=v.n.replace(' (délégué)','').toLowerCase();return !s.has(k)&&s.add(k)})};
-function visits(l){VIS=l.filter(v=>Date.now()-v.at<7*864e5).sort((a,b)=>b.at-a.at);l.filter(v=>Date.now()-v.at>=7*864e5).forEach(v=>F.del('visits/'+v.id).catch(()=>{}));let old=[];try{old=JSON.parse(localStorage.rkrcSeenV||'[]')}catch(e){}const nw=VIS.filter(v=>!old.includes(v.id));if(nw.length){try{localStorage.rkrcSeenV=JSON.stringify(VIS.map(v=>v.id).slice(0,300))}catch(e){}alertBox(lastVis(nw).slice(0,8).map(v=>'👤 '+v.n+' est entré dans l’application '+visTime(v.at)).join('\n'))}draw()}
+function visits(l){VIS=l.filter(v=>Date.now()-v.at<7*864e5).sort((a,b)=>b.at-a.at);l.filter(v=>Date.now()-v.at>=7*864e5).forEach(v=>F.del('visits/'+v.id).catch(()=>{}));let old=[];try{old=JSON.parse(localStorage.rkrcSeenV||'[]')}catch(e){}const nw=VIS.filter(v=>!old.includes(v.id));if(nw.length){try{localStorage.rkrcSeenV=JSON.stringify(VIS.map(v=>v.id).slice(0,300))}catch(e){}}draw();if(nw.length&&!$('news'))alertBox(lastVis(nw).slice(0,8).map(v=>'👤 '+v.n+' est entré dans l’application '+visTime(v.at)).join('\n'))}
 window.boot=api=>{F=api;
  if(TRZ){const no=()=>{trd=null;loading=false;draw()};F.watch('access/'+TRZ,v=>{trd=v;if(v)F.me().then(()=>ping(v.nm)).catch(()=>{});loading=false;const j=v?JSON.stringify({...v,exp:0}):'';if(j!=trSig){trSig=j;draw()}},no);return}
  if(SP){spStart();return}
@@ -1200,7 +1202,7 @@ function enrol(k,list){const t=D.t.find(y=>y.inv==k&&!y.arc);if(!t||!list.length
   const pr=offer(t.reg).find(x=>x[0]==r.room),old=(t.book||{})[m.id],g=String(r.g||'').slice(0,40);if(pr&&!(old&&(old.paid||old.g&&old.g!=g)))t.book={...t.book,[m.id]:{room:pr[0],a:pr[1]*(r.pax?2:1),...(t.vip&&t.vipFree&&r.rc=='honneur:'+t.vip?{a:0,free:1,paid:Date.now()}:{}),...(r.rc&&!String(r.rc).startsWith('honneur')?{rc:String(r.rc).slice(0,40),rk:k}:{}),...(g?{g,...(r.by?{by:String(r.by).slice(0,60)}:{})}:{}),...Object.fromEntries(['pax','moto','urg','col','note'].filter(k=>r[k]).map(k=>[k,String(r[k]).slice(0,150)]))}};
   const ex=Object.fromEntries(['pax','moto','note'].filter(k=>r[k]).map(k=>[k,String(r[k]).slice(0,150)]));if(!pr&&Object.keys(ex).length)t.ex={...t.ex,[m.id]:ex};
   if(!t.p.includes(m.id)){t.p.push(m.id);t.joined=[...(t.joined||[]),m.id];names.push(m.n)}});
- save();list.forEach(r=>{F.del('signup/'+k+'/req/'+r.id).catch(()=>{});F.del('signup/'+k+'/seats/'+r.id).catch(()=>{})});fresh();if(names.length)alertBox('✅ Nouvelle inscription : '+names.join(', '))}
+ names.forEach(n=>logNew('✅ '+n+' · Nouvel inscrit · '+t.n));save();list.forEach(r=>{F.del('signup/'+k+'/req/'+r.id).catch(()=>{});F.del('signup/'+k+'/seats/'+r.id).catch(()=>{})});fresh();if(names.length)alertBox('✅ Nouvelle inscription : '+names.join(', '))}
 const regOf=(t,i)=>({...((t.ex||{})[i]),...((t.book||{})[i])});
 const regCount=t=>{const n=t.p.length+t.p.filter(i=>regOf(t,i).pax).length,max=Number((t.reg||{}).places)||0;return max?`Inscrits : ${n}/${max} · Places restantes : ${Math.max(0,max-n)}`:`Inscrits : ${n}`};
 const regRows=(t,m)=>{const b=regOf(t,m.id);return [['Nom complet',civName({...m,full:m.full||m.n})],['Téléphone',m.ph],['CIN',m.cin],['N° d’adhésion',m.num],['Naissance',m.yob&&frDob(m.yob)+(m.pob?' à '+m.pob:'')],['Moto',b.moto||m.veh],['Permis',m.lic],['Groupe sanguin',m.bld],['Urgence',m.urg||b.urg],['Passager',b.pax],['Note',b.note]].filter(x=>x[1])};
@@ -1401,7 +1403,21 @@ const tellBox=()=>me&&me.r=='boss'&&!me.dg&&!JN&&TELL.length?`<div class="box"><
 const ptsOf=r=>{const m=D.m.find(m=>reqIs(r,m));return m?lyOf(m).total:lyCfg().reg};
 const sortBtns=()=>`<div style="display:flex;gap:8px"><button class="${OPEN.psort?'line':''}" onclick="pendSort(0)">🕓 Par inscription</button><button class="${OPEN.psort?'':'line'}" onclick="pendSort(1)">🏆 Par points</button></div>`;
 function pendSort(v){OPEN.psort=!!v;pendDraw()}
-function pendDraw(){let b=$('pend');if(!b){b=document.createElement('div');b.id='pend';$('app').before(b)}
+let NEWS_OFF=false,NEWS_AT=0;
+function newsClose(){NEWS_OFF=true;const b=D.m.find(m=>m.r=='boss');if(b){b.seen=Date.now();save()}const e=$('news');if(e)e.remove();scrollTo(0,0)}
+function news(){let e=$('news');const b=me&&me.r=='boss'&&!me.dg&&!me.dl&&!loading&&!JN&&!SP&&!TRZ&&D.m.find(m=>m.r=='boss');if(!b||NEWS_OFF){if(e)e.remove();return}
+ NEWS_AT=NEWS_AT||b.seen||Date.now()-864e5;
+ const row=(a,c)=>`<div style="padding:7px 0;border-bottom:1px solid rgba(201,162,75,.3)">${a}${c?`<small style="display:block">${c}</small>`:''}</div>`,box=(t,l)=>l.length?`<div style="margin-bottom:12px"><b style="display:block;color:#e2b654">${t} (${l.length})</b>${l.join('')}</div>`:'';
+ const req=Object.entries(PEND).flatMap(([k,v])=>{const t=D.t.find(y=>y.inv==k&&!y.arc);return t?v.filter(r=>!(t.wl||[]).includes(r.id)).map(r=>row(`<span class="nm">${E(pendName(r))}</span>`,E(t.n))):[]}),
+ log=(b.log||[]).filter(x=>x.d>NEWS_AT).reverse().map(x=>row(E(x.t),visTime(x.d))),
+ dec=decls().filter(d=>!d.st).map(d=>row(`<span class="nm">${E(nmOf(d.m))}</span>`,f(d.a))),
+ own=[b.n,b.full].filter(Boolean).map(x=>x.toLowerCase()),
+ vis=lastVis(VIS.filter(v=>v.at>NEWS_AT&&!own.includes(v.n.replace(' (délégué)','').toLowerCase()))).map(v=>row(`<span class="nm">${E(v.n)}</span>`,visTime(v.at)));
+ const h=box('🕓 Demandes à traiter',req)+box('📥 Déclarations à valider',dec)+box('✨ Nouveautés',log)+box('👤 Entrées dans l’application',vis);
+ if(!h){if(e)e.remove();return}
+ if(!e){e=document.createElement('div');e.id='news';e.style.cssText='position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:20px';document.body.appendChild(e)}
+ const all=`<div role="dialog" aria-modal="true" style="width:100%;max-width:420px;max-height:80vh;display:flex;flex-direction:column;background:#2b1416;border:2px solid #c9a24b;border-radius:18px;padding:14px;box-shadow:0 12px 40px #000"><b style="display:block;text-align:center;font-size:1.15em;margin-bottom:10px">📩 Dernières nouvelles</b><div id="newsb" style="overflow:auto;min-height:0">${h}</div><button onclick="newsClose()">✖ Fermer</button></div>`;if(e.dataset.h!=all){const y=$('newsb')?$('newsb').scrollTop:0;e.dataset.h=all;e.innerHTML=all;$('newsb').scrollTop=y}}
+function pendDraw(){news();let b=$('pend');if(!b){b=document.createElement('div');b.id='pend';$('app').before(b)}
  const l=me&&me.r=='boss'&&!me.dg&&!JN?Object.entries(PEND).flatMap(([k,v])=>{const t=D.t.find(y=>y.inv==k&&!y.arc);return t?v.map(r=>({k,t,r})):[]}):[];
  l.sort((a,b)=>a.r.at-b.r.at);const item=({k,t,r},i)=>`<details ${OPEN['pd'+r.id]?'open':''} ontoggle="pendOpen(this,'${E(k)}','${E(r.id)}')" style="padding:8px 0;border-bottom:1px solid rgba(201,162,75,.3)"><summary><span class="nm">${(t.wl||[]).includes(r.id)?(i+1)+'. ':''}${E(pendName(r))}</span> <b style="float:right;color:#e2b654">🏆 ${ptsOf(r)}</b><small style="display:block">${E(t.n)}</small>${isWl(t,r)||Number((t.reg||{}).places)>0&&persons(t)>=Number(t.reg.places)?`<small style="display:block"><b>${(t.wl||[]).includes(r.id)?'⏳ Liste d’attente':'🕓 Réservation tardive'}</b> · ${Number((t.reg||{}).places)>persons(t)?'<span class="pos">✅ Une place est libre</span>':'<span class="neg">Activité complète</span>'}</small>`:''}</summary>${pendInfo(k,r)}<button onclick="regOk('${E(k)}','${E(r.id)}')">✅ Liste officielle</button>${(t.wl||[]).includes(r.id)?'':`<button class="line" onclick="regWait('${E(k)}','${E(r.id)}')">⏳ Liste d’attente</button>`}<button class="line" onclick="regNo('${E(k)}','${E(r.id)}')">✖ Annuler la demande</button></details>`,nw=l.filter(x=>!(x.t.wl||[]).includes(x.r.id)),wt=l.filter(x=>(x.t.wl||[]).includes(x.r.id)).sort((a,b)=>a.t.wl.indexOf(a.r.id)-b.t.wl.indexOf(b.r.id)),free=wt.some(x=>Number((x.t.reg||{}).places)>persons(x.t));
  if(OPEN.psort){const by=(a,b)=>ptsOf(b.r)-ptsOf(a.r);nw.sort(by);wt.sort(by)}
@@ -1584,6 +1600,14 @@ Points à l’inscription|النقط عند التسجيل|Points on sign-up
 👥 Participants|👥 المشاركون|👥 Participants
 Le dernier jour d’inscription doit être avant le début de l’activité|يجب أن يكون آخر يوم للتسجيل قبل بداية النشاط|The last registration day must be before the activity starts
 La date de départ doit être après le dernier jour d’inscription|يجب أن يكون تاريخ الانطلاق بعد آخر يوم للتسجيل|The departure date must be after the last registration day
+Dernières nouvelles|آخر الأخبار|Latest news
+Demandes à traiter|طلبات تنتظر قراركم|Requests to handle
+Nouveautés|الجديد|What is new
+Entrées dans l’application|الدخول إلى التطبيق|App visits
+Informations complétées|أكمل معلوماته|Information completed
+Déclaration à valider|تصريح ينتظر الموافقة|Declaration to approve
+Opération enregistrée|عملية مسجلة|Operation recorded
+Nouvel inscrit|مسجل جديد|New registrant
 La liste sera affichée après validation.|تظهر اللائحة بعد المصادقة.|The list appears after validation.
 Vous êtes déjà inscrit(e) ✅|أنتم مسجلون من قبل ✅|You are already registered ✅
 Déjà membre ? Inscription rapide|عضو مسجل؟ تسجيل سريع|Already a member? Quick registration
