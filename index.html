@@ -1356,10 +1356,13 @@ function invBox(t){if(me.r!='boss'||me.dg||t.arc)return '';
 const CV={};
 function cvImg(id,path){if(!(id in CV)){CV[id]='';F.get(path).then(x=>{if(!x||!x.d)return;CV[id]=x.d;document.querySelectorAll('img[data-cv="'+id+'"]').forEach(e=>{e.src=x.d;e.hidden=false})}).catch(()=>{delete CV[id]})}
  return `<img data-cv="${E(id)}" alt="" style="display:block;width:100%;border-radius:12px;border:1px solid #c9a24b;margin:6px 0" ${CV[id]?`src="${E(CV[id])}"`:'hidden'}>`}
-function cvBox(t){return `<div class="box"><b>🖼️ Photo de l’activité</b><br><small>Elle s’affiche en haut de la page d’inscription.</small>${t.img?cvImg(t.img,'justif/'+t.img):''}<label>${t.img?'Changer la photo':'Choisir une photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onchange="cvSet(this)"></label>${t.img?'<button class="line" onclick="cvDel()">Retirer la photo</button>':''}</div>`}
-async function cvSet(el){const t=trip(),file=el.files[0];if(!file||!t||me.r!='boss'||me.dg)return;try{const d=await shrink(file),id='cv'+jId();await F.set('justif/'+id,{d,at:Date.now()});if(t.inv)await F.set('signup/'+t.inv+'/chk/'+id,{d});cvFree(t);CV[id]=d;const x=D.t.find(y=>y.id==t.id);x.img=id;save();draw();alertBox('✅ Photo enregistrée')}catch(e){alertBox(typeof e=='string'?e:'Photo non enregistrée : vérifiez la connexion')}}
+let CVS=null;
+const cvBar=t=>{const x=CVS&&CVS.t==t.id?CVS:null;return x?`<b class="${x.err?'neg':x.p==100?'pos':''}">${E(x.m)}</b> <b dir="ltr">${x.err?'':x.p+' %'}</b><div style="height:10px;border:1px solid #c9a24b;border-radius:99px;overflow:hidden;margin:4px 0"><div style="height:100%;width:${x.p}%;background:#e0b552"></div></div>`:''};
+function cvStep(t,p,m,err){CVS={t:t.id,p,m,err};const e=$('cvst');if(e)e.innerHTML=cvBar(t)}
+function cvBox(t){return `<div class="box"><b>🖼️ Photo de l’activité</b><br><small>Elle s’affiche en haut de la page d’inscription.</small>${t.img?cvImg(t.img,'justif/'+t.img):''}<label>${t.img?'Changer la photo':'Choisir une photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onchange="cvSet(this)"></label><div id="cvst" role="status">${cvBar(t)}</div>${t.img?'<button class="line" onclick="cvDel()">Retirer la photo</button>':''}</div>`}
+async function cvSet(el){const t=trip(),file=el.files[0];if(!file||!t||me.r!='boss'||me.dg)return;const old=!!t.img;if(CVS&&CVS.t==t.id&&CVS.p<100&&!CVS.err)return;try{cvStep(t,10,'Préparation de la photo…');const d=await shrink(file),id='cv'+jId();cvStep(t,40,'Envoi en cours, ne fermez pas la page…');await F.set('justif/'+id,{d,at:Date.now()});cvStep(t,75,'Publication sur la page d’inscription…');if(t.inv)await F.set('signup/'+t.inv+'/chk/'+id,{d});cvFree(t);CV[id]=d;const x=D.t.find(y=>y.id==t.id);x.img=id;CVS={t:t.id,p:100,m:old?'✅ Photo changée':'✅ Photo enregistrée'};save();draw()}catch(e){cvStep(t,0,typeof e=='string'?e:'Photo non enregistrée : vérifiez la connexion',1)}}
 function cvFree(t){if(!t.img)return;F.del('justif/'+t.img).catch(()=>{});if(t.inv)F.del('signup/'+t.inv+'/chk/'+t.img).catch(()=>{})}
-function cvDel(){const t=trip();if(!t||me.r!='boss'||me.dg)return;cvFree(t);delete t.img;save();draw()}
+function cvDel(){const t=trip();if(!t||me.r!='boss'||me.dg)return;cvFree(t);delete t.img;CVS={t:t.id,p:100,m:'✅ Photo retirée'};save();draw()}
 async function cvPub(k,id){try{const p='signup/'+k+'/chk/'+id;if(await F.get(p))return;const x=await F.get('justif/'+id);if(x)await F.set(p,{d:x.d})}catch(e){}}
 const grpOk=v=>/^https:\/\/chat\.whatsapp\.com\/[\w-]+/.test(v||'');
 function grpBox(t){const l=t.p.map(i=>D.m.find(m=>m.id==i)).filter(m=>m&&m.r!='boss'&&m.ph);
@@ -1595,6 +1598,11 @@ Changer la photo|تغيير الصورة|Change the photo
 Choisir une photo|اختيار صورة|Choose a photo
 Retirer la photo|حذف الصورة|Remove the photo
 Photo enregistrée|تم حفظ الصورة|Photo saved
+Photo changée|تم تغيير الصورة|Photo changed
+Photo retirée|تم حذف الصورة|Photo removed
+Préparation de la photo…|جاري تحضير الصورة…|Preparing the photo…
+Envoi en cours, ne fermez pas la page…|جاري الإرسال، لا تغلقوا الصفحة…|Sending, do not close the page…
+Publication sur la page d’inscription…|جاري النشر في صفحة التسجيل…|Publishing on the registration page…
 Photo non enregistrée : vérifiez la connexion|لم تحفظ الصورة: تحققوا من الاتصال|Photo not saved: check the connection
 La liste sera affichée après validation.|تظهر اللائحة بعد المصادقة.|The list appears after validation.
 Vous êtes déjà inscrit(e) ✅|أنتم مسجلون من قبل ✅|You are already registered ✅
